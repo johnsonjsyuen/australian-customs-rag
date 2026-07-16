@@ -3,18 +3,26 @@
 from __future__ import annotations
 
 import re
+from _thread import LockType
 from collections import OrderedDict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
+from threading import Lock, RLock
 
 import pymupdf
 
-from customs_rag.models import PdfAlignment, ProvisionRecord
+from customs_rag.models import (
+    MAX_CITATION_QUOTE_CHARS,
+    PdfAlignment,
+    ProvisionRecord,
+)
 
 _DASHES = "\u001e\u2010\u2011\u2012\u2013\u2014\u2212"
 _SPACES = "\u00a0\u2007\u202f"
 _DASH_TRANSLATION = str.maketrans(_DASHES, "-" * len(_DASHES))
 _SPACE_TRANSLATION = str.maketrans(_SPACES, " " * len(_SPACES))
+_CONTEXT_WINDOW_CHARS = 400
+_CONTEXT_SHINGLE_WORDS = 4
 
 
 @dataclass(frozen=True)
@@ -32,6 +40,19 @@ class _Candidate:
     excerpt_match: bool
     heading_match: bool
     context_match: bool
+
+
+@dataclass(frozen=True)
+class PdfQuoteLocation:
+    """One exact authorised-PDF page containing an answer citation quote."""
+
+    page_number: int
+
+
+@dataclass
+class _PathExtractionLock:
+    lock: LockType = field(default_factory=Lock)
+    users: int = 0
 
 
 def normalize_pdf_text(text: str) -> str:
@@ -93,6 +114,203 @@ def choose_distinctive_excerpt(record: ProvisionRecord, max_chars: int) -> str:
     if " " in excerpt:
         excerpt = excerpt.split(" ", 1)[1]
     return excerpt.rstrip(" ,;:") or line[-max_chars:]
+
+
+class PdfQuoteLocator:
+    """Resolve answer-specific quotes within trusted authorised PDF sources."""
+
+    def __init__(self, root: Path, *, cache_entries: int = 2) -> None:
+        if cache_entries < 1:
+            raise ValueError("cache_entries must be positive")
+        self.root = root.resolve()
+        self.cache_entries = cache_entries
+        self._cache: OrderedDict[
+            Path,
+            tuple[
+                tuple[int, int, int, int, int],
+                tuple[list[_PdfPage], dict[int, list[str]]],
+            ],
+        ] = OrderedDict()
+        self._lock = RLock()
+        self._path_locks: dict[Path, _PathExtractionLock] = {}
+
+    def locate(
+        self,
+        record: ProvisionRecord,
+        alignment: PdfAlignment | None,
+        quote: str,
+    ) -> PdfQuoteLocation | None:
+        """Return a unique contextual page, then fall back to anchor distance."""
+
+        if len(quote) > MAX_CITATION_QUOTE_CHARS:
+            raise ValueError(
+                f"citation quote must be at most {MAX_CITATION_QUOTE_CHARS} characters"
+            )
+        normalized_quote = normalize_pdf_text(quote)
+        if not normalized_quote:
+            raise ValueError("citation quote must not be empty")
+        if normalized_quote not in normalize_pdf_text(record.text):
+            raise ValueError(
+                f"citation quote is not present in cited chunk {record.chunk_id!r}"
+            )
+
+        pdf_path = self._trusted_pdf_path(record, alignment)
+        pages, _bookmarks = self._extraction_for(pdf_path)
+        matched_pages = [
+            page for page in pages if normalized_quote in page.normalized
+        ]
+        if not matched_pages:
+            return None
+        if len(matched_pages) == 1:
+            return PdfQuoteLocation(page_number=matched_pages[0].number)
+
+        context_fragments = _record_context_fragments(record, normalized_quote)
+        context_scores = {
+            page.number: sum(
+                len(fragment)
+                for fragment in context_fragments
+                if fragment in page.normalized
+            )
+            for page in matched_pages
+        }
+        best_context_score = max(context_scores.values(), default=0)
+        if best_context_score > 0:
+            contextual_matches = [
+                page_number
+                for page_number, score in context_scores.items()
+                if score == best_context_score
+            ]
+            if len(contextual_matches) == 1:
+                return PdfQuoteLocation(page_number=contextual_matches[0])
+            return None
+
+        anchor = alignment.pdf_page_start if alignment is not None else None
+        if anchor is None:
+            return None
+        nearest_distance = min(
+            abs(page.number - anchor) for page in matched_pages
+        )
+        nearest = [
+            page.number
+            for page in matched_pages
+            if abs(page.number - anchor) == nearest_distance
+        ]
+        if len(nearest) != 1:
+            return None
+        return PdfQuoteLocation(page_number=nearest[0])
+
+    def _trusted_pdf_path(
+        self,
+        record: ProvisionRecord,
+        alignment: PdfAlignment | None,
+    ) -> Path:
+        if (
+            alignment is not None
+            and record.source_pdf is not None
+            and alignment.source_pdf != record.source_pdf
+        ):
+            raise ValueError(
+                f"citation PDF does not match cited chunk {record.chunk_id!r}"
+            )
+        source_pdf = (
+            alignment.source_pdf
+            if alignment is not None
+            else record.source_pdf
+        )
+        if not source_pdf:
+            raise ValueError(f"citation {record.chunk_id!r} has no source PDF")
+        candidate = (self.root / source_pdf).resolve()
+        try:
+            candidate.relative_to(self.root)
+        except ValueError as error:
+            raise ValueError(
+                f"citation PDF is outside the repository root: {source_pdf!r}"
+            ) from error
+        if candidate.suffix.casefold() != ".pdf" or not candidate.is_file():
+            raise ValueError(
+                f"authorised PDF is unavailable for cited chunk {record.chunk_id!r}"
+            )
+        return candidate
+
+    def _extraction_for(
+        self,
+        pdf_path: Path,
+    ) -> tuple[list[_PdfPage], dict[int, list[str]]]:
+        key = pdf_path.resolve()
+        with self._lock:
+            path_lock = self._path_locks.get(key)
+            if path_lock is None:
+                path_lock = _PathExtractionLock()
+                self._path_locks[key] = path_lock
+            path_lock.users += 1
+        try:
+            with path_lock.lock:
+                stat = key.stat()
+                signature = (
+                    stat.st_dev,
+                    stat.st_ino,
+                    stat.st_size,
+                    stat.st_mtime_ns,
+                    stat.st_ctime_ns,
+                )
+                with self._lock:
+                    cached = self._cache.pop(key, None)
+                    if cached is not None and cached[0] == signature:
+                        self._cache[key] = cached
+                        return cached[1]
+                extraction = extract_pdf_pages(key)
+                with self._lock:
+                    self._cache[key] = (signature, extraction)
+                    while len(self._cache) > self.cache_entries:
+                        self._cache.popitem(last=False)
+                return extraction
+        finally:
+            with self._lock:
+                path_lock.users -= 1
+                if path_lock.users == 0:
+                    self._path_locks.pop(key, None)
+
+
+def _record_context_fragments(
+    record: ProvisionRecord,
+    normalized_quote: str,
+) -> set[str]:
+    body_lines = record.text.splitlines()[1:]
+    normalized_body = normalize_pdf_text("\n".join(body_lines))
+    fragments: set[str] = set()
+    search_from = 0
+    while True:
+        quote_start = normalized_body.find(normalized_quote, search_from)
+        if quote_start < 0:
+            break
+        before = normalized_body[
+            max(0, quote_start - _CONTEXT_WINDOW_CHARS):quote_start
+        ]
+        quote_end = quote_start + len(normalized_quote)
+        after = normalized_body[
+            quote_end:quote_end + _CONTEXT_WINDOW_CHARS
+        ]
+        fragments.update(_word_shingles(before.split()[-40:]))
+        fragments.update(_word_shingles(after.split()[:40]))
+        search_from = quote_end
+
+    heading = normalize_pdf_text(
+        " ".join(
+            item
+            for item in (_raw_provision(record.provision), record.heading.strip())
+            if item
+        )
+    )
+    if heading:
+        fragments.add(heading)
+    return fragments
+
+
+def _word_shingles(tokens: list[str]) -> set[str]:
+    return {
+        " ".join(tokens[index:index + _CONTEXT_SHINGLE_WORDS])
+        for index in range(len(tokens) - _CONTEXT_SHINGLE_WORDS + 1)
+    }
 
 
 class PdfAligner:

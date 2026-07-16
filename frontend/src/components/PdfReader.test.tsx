@@ -78,6 +78,10 @@ describe("PDF quote matching", () => {
     expect(normalizePdfText("authority\u00a0to soft\u00adhyphen – ‘goods’")).toBe("authority to softhyphen - 'goods'");
   });
 
+  it("matches the register record-separator artifact as a dash", () => {
+    expect(normalizePdfText("authority\u001edeal")).toBe(normalizePdfText("authority-deal"));
+  });
+
   it("returns ranges spanning PDF text items", () => {
     const items = ["The Collector may grant", " an authority\u00a0to deal", " with the goods."];
     expect(matchPdfQuote(items, "Collector may grant an authority to deal")).toEqual([
@@ -97,6 +101,25 @@ describe("PDF quote matching", () => {
       { itemIndex: 0, start: 10, end: 13 },
       { itemIndex: 1, start: 0, end: 5 },
     ]);
+  });
+
+  it("matches ordinary hyphenation when PDF text wraps after the hyphen", () => {
+    const ranges = matchPdfItemQuote(
+      [
+        { text: "self-", breakAfter: true },
+        { text: "assessed clearance declaration" },
+      ],
+      "self-assessed clearance declaration",
+    );
+
+    expect(ranges.map((range) => range.itemIndex)).toEqual([0, 1]);
+  });
+
+  it("treats generated table pipes as spacing", () => {
+    expect(matchPdfQuote(
+      ["0101.21.00 --Pure-bred breeding animals Free"],
+      "0101.21.00 | --Pure-bred breeding animals | Free",
+    )).not.toEqual([]);
   });
 });
 

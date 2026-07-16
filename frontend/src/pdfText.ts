@@ -20,6 +20,7 @@ interface NormalizedWithOffsets {
 }
 
 const CHARACTER_EQUIVALENTS: Record<string, string> = {
+  "\u001e": "-",
   "\u2018": "'",
   "\u2019": "'",
   "\u201a": "'",
@@ -32,6 +33,7 @@ const CHARACTER_EQUIVALENTS: Record<string, string> = {
   "\u2013": "-",
   "\u2014": "-",
   "\u2212": "-",
+  "|": " ",
 };
 
 export function normalizePdfText(value: string): string {
@@ -88,10 +90,18 @@ function normalizeItems(items: PdfQuoteItem[]): NormalizedWithOffsets {
         }
       }
     }
-    if (item.breakAfter && !precedingWhitespace && characters.length) {
-      characters.push(" ");
-      offsets.push(null);
-      precedingWhitespace = true;
+    if (item.breakAfter && characters.length) {
+      const previous = characters.at(-2);
+      const next = nextWordCharacter(items, itemIndex + 1);
+      if (characters.at(-1) === "-" && isWordCharacter(previous) && isWordCharacter(next)) {
+        characters.pop();
+        offsets.pop();
+        precedingWhitespace = false;
+      } else if (!precedingWhitespace) {
+        characters.push(" ");
+        offsets.push(null);
+        precedingWhitespace = true;
+      }
     }
   });
 
@@ -99,5 +109,33 @@ function normalizeItems(items: PdfQuoteItem[]): NormalizedWithOffsets {
     characters.pop();
     offsets.pop();
   }
-  return { text: characters.join(""), offsets };
+  const dehyphenatedCharacters: string[] = [];
+  const dehyphenatedOffsets: Array<SourceOffset | null> = [];
+  characters.forEach((character, index) => {
+    if (
+      character === "-"
+      && isWordCharacter(characters[index - 1])
+      && isWordCharacter(characters[index + 1])
+    ) return;
+    dehyphenatedCharacters.push(character);
+    dehyphenatedOffsets.push(offsets[index]);
+  });
+  return { text: dehyphenatedCharacters.join(""), offsets: dehyphenatedOffsets };
+}
+
+function nextWordCharacter(items: PdfQuoteItem[], startIndex: number): string | undefined {
+  for (let itemIndex = startIndex; itemIndex < items.length; itemIndex += 1) {
+    for (const raw of items[itemIndex].text) {
+      if (raw === "\u00ad" || raw === "\u200b") continue;
+      const normalized = (CHARACTER_EQUIVALENTS[raw] ?? raw).normalize("NFKC");
+      for (const character of normalized) {
+        if (!/\s/u.test(character)) return character;
+      }
+    }
+  }
+  return undefined;
+}
+
+function isWordCharacter(character: string | undefined): boolean {
+  return character !== undefined && /[\p{L}\p{N}_]/u.test(character);
 }

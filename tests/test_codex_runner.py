@@ -22,6 +22,7 @@ from customs_rag.models import PromptContext
 from customs_rag.settings import Settings
 
 CHUNK_ID = "C1901A00006:71aaai:v1:c1"
+SECOND_CHUNK_ID = "C1901A00006:71aaaj:v1:c1"
 SESSION_ID = "0190-thread"
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 SCHEMA_PATH = PROJECT_ROOT / "src/customs_rag/resources/answer.schema.json"
@@ -183,7 +184,8 @@ def prompt_context() -> PromptContext:
         rendered_context=(
             f"[LEGISLATION {CHUNK_ID}]\n"
             "Customs Act 1901 — section 71AAAI\n"
-            "The Collector may grant an authority to deal."
+            "The Collector may grant an authority to deal.\n"
+            f"[/LEGISLATION {CHUNK_ID}]"
         ),
         allowed_chunk_ids={CHUNK_ID},
         warnings=["This is legal information, not legal advice."],
@@ -207,6 +209,7 @@ def test_answer_schema_requires_the_complete_closed_contract() -> None:
     citation = schema["properties"]["citations"]["items"]
     assert citation["additionalProperties"] is False
     assert set(citation["required"]) == {"chunk_id", "label", "quote", "note"}
+    assert citation["properties"]["quote"]["maxLength"] == 500
 
 
 def test_build_codex_argv_matches_installed_initial_and_resume_syntax() -> None:
@@ -266,6 +269,8 @@ async def test_initial_turn_streams_events_and_returns_valid_structured_answer(
     assert prompt_context.warnings[0] in prompt
     assert CHUNK_ID in prompt
     assert "only the supplied legislation" in prompt.casefold()
+    assert "short, distinctive, verbatim" in prompt.casefold()
+    assert "single authorised pdf page" in prompt.casefold()
     assert factory.cwd_snapshots == [[]]
     assert not cwd.exists()
 
@@ -438,6 +443,71 @@ async def test_citation_outside_retrieval_allow_list_is_rejected(
     runner = CodexRunner(settings, process_factory=FakeProcessFactory(process))
 
     with pytest.raises(CodexProtocolError, match="outside supplied context"):
+        await collect(runner.run("question", prompt_context, None))
+
+
+@pytest.mark.asyncio
+async def test_citation_quote_must_be_verbatim_in_its_cited_context_block(
+    settings: Settings, prompt_context: PromptContext
+) -> None:
+    invented_quote = answer_payload()
+    invented_quote["citations"][0]["quote"] = "The Minister approved this invented wording"
+    process = FakeProcess(events=codex_events(answer=invented_quote))
+    runner = CodexRunner(settings, process_factory=FakeProcessFactory(process))
+
+    with pytest.raises(CodexProtocolError, match="quote is absent from cited context"):
+        await collect(runner.run("question", prompt_context, None))
+
+
+@pytest.mark.asyncio
+async def test_citation_quote_cannot_leak_from_a_later_legislation_block(
+    settings: Settings,
+) -> None:
+    quote = "The Comptroller-General may revoke the authority"
+    context = PromptContext(
+        rendered_context=(
+            f"[LEGISLATION {CHUNK_ID}]\n"
+            "Customs Act 1901 — section 71AAAI\n"
+            "The Collector may grant an authority to deal.\n"
+            f"[LEGISLATION {SECOND_CHUNK_ID}]\n"
+            "Customs Act 1901 — section 71AAAJ\n"
+            f"{quote}.\n"
+            f"[/LEGISLATION {SECOND_CHUNK_ID}]"
+        ),
+        allowed_chunk_ids={CHUNK_ID, SECOND_CHUNK_ID},
+        warnings=[],
+    )
+    cross_block = answer_payload()
+    cross_block["citations"][0]["quote"] = quote
+    process = FakeProcess(events=codex_events(answer=cross_block))
+    runner = CodexRunner(settings, process_factory=FakeProcessFactory(process))
+
+    with pytest.raises(CodexProtocolError, match="quote is absent from cited context"):
+        await collect(runner.run("question", context, None))
+
+
+@pytest.mark.asyncio
+async def test_citation_quote_must_not_normalize_to_empty(
+    settings: Settings, prompt_context: PromptContext
+) -> None:
+    empty_after_normalization = answer_payload()
+    empty_after_normalization["citations"][0]["quote"] = "\u00ad\u00ad"
+    process = FakeProcess(events=codex_events(answer=empty_after_normalization))
+    runner = CodexRunner(settings, process_factory=FakeProcessFactory(process))
+
+    with pytest.raises(CodexProtocolError, match="quote is absent from cited context"):
+        await collect(runner.run("question", prompt_context, None))
+
+
+@pytest.mark.asyncio
+async def test_answerable_response_requires_at_least_one_citation(
+    settings: Settings, prompt_context: PromptContext
+) -> None:
+    uncited = answer_payload(citations=[])
+    process = FakeProcess(events=codex_events(answer=uncited))
+    runner = CodexRunner(settings, process_factory=FakeProcessFactory(process))
+
+    with pytest.raises(CodexProtocolError, match="answerable response has no citations"):
         await collect(runner.run("question", prompt_context, None))
 
 

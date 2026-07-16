@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from customs_rag import pdf_aligner
 from customs_rag.repository import CorpusRepository
 from customs_rag.settings import Settings
 
@@ -60,3 +61,49 @@ def test_real_corpus_has_expected_law_versions_and_pdf_coverage() -> None:
         pdf_path = settings.root / source.source_pdf
         assert pdf_path.is_file(), source.source_id
         assert pdf_path.read_bytes().startswith(b"%PDF"), source.source_id
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    ("chunk_id", "quote", "anchor_page", "answer_page"),
+    [
+        (
+            "F2015L00375:4:v1:c1",
+            "petrol includes: (a) benzine, benzol, gasoline, naphtha and pentane",
+            12,
+            14,
+        ),
+        (
+            "C1901A00006:71aaai:v1:c1",
+            (
+                "(2) If the Department receives a self-assessed clearance declaration "
+                "together with a cargo report, a Collector must communicate electronically"
+            ),
+            179,
+            180,
+        ),
+    ],
+)
+def test_answer_quote_locator_refines_real_multi_page_provisions(
+    chunk_id: str,
+    quote: str,
+    anchor_page: int,
+    answer_page: int,
+) -> None:
+    settings = Settings.from_root(PROJECT_ROOT)
+    repository = CorpusRepository.load(
+        settings.normalized_path,
+        settings.alignment_path,
+    )
+    record = repository.get_chunk(chunk_id)
+    alignment = repository.alignment_for(chunk_id)
+    assert record is not None
+    assert alignment is not None
+    assert alignment.pdf_page_start == anchor_page
+    locator_type = getattr(pdf_aligner, "PdfQuoteLocator", None)
+    assert locator_type is not None
+
+    location = locator_type(settings.root).locate(record, alignment, quote)
+
+    assert location is not None
+    assert location.page_number == answer_page

@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from customs_rag.models import EnrichedCitation, ProvisionRecord, SearchHit
+from customs_rag.models import AnswerCitation, EnrichedCitation, ProvisionRecord, SearchHit
 from customs_rag.settings import Settings
 
 
@@ -149,6 +149,15 @@ def test_enriched_citation_rejects_inverted_pdf_pages() -> None:
             source_pdf="raw/customs-act-1901/volume-1.pdf",
             pdf_page_start=5,
             pdf_page_end=4,
+        )
+
+
+def test_answer_citation_rejects_an_unbounded_quote() -> None:
+    with pytest.raises(ValueError, match="at most 500 characters"):
+        AnswerCitation(
+            chunk_id="C1901A00006:71aaai:v1:c1",
+            label="Customs Act 1901 s 71AAAI",
+            quote="x" * 501,
         )
 
 

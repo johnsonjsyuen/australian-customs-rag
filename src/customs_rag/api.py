@@ -45,6 +45,7 @@ from customs_rag.models import (
     StructuredAnswer,
     source_id_for,
 )
+from customs_rag.pdf_aligner import PdfQuoteLocator
 from customs_rag.repository import CorpusRepository
 from customs_rag.service import RetrievalService
 from customs_rag.settings import Settings
@@ -106,6 +107,7 @@ class TurnSupervisor:
         retrieval: RetrievalService,
         runner: _Runner,
         *,
+        citation_locator: PdfQuoteLocator | None = None,
         disconnect_grace_seconds: float = 30.0,
         heartbeat_seconds: float = 15.0,
         schedule: Schedule | None = None,
@@ -113,6 +115,7 @@ class TurnSupervisor:
         self.database = database
         self.retrieval = retrieval
         self.runner = runner
+        self.citation_locator = citation_locator
         self.disconnect_grace_seconds = disconnect_grace_seconds
         self.heartbeat_seconds = heartbeat_seconds
         self._schedule = schedule or _call_later
@@ -166,7 +169,9 @@ class TurnSupervisor:
             raise ConflictError(f"turn is not running: {turn_id} ({turn.state})")
         runtime = self._active.get(turn_id)
         if runtime is not None and runtime.run_id is not None:
-            await self.runner.cancel(runtime.run_id)
+            runner_cancelled = await self.runner.cancel(runtime.run_id)
+            if not runner_cancelled and not runtime.task.done():
+                runtime.task.cancel()
         elif runtime is not None:
             runtime.task.cancel()
         if self.database.get_turn(turn_id).state == "running":
@@ -240,19 +245,28 @@ class TurnSupervisor:
                 await self._append(turn_id, "warning", {"message": warning})
             context = self.retrieval.build_context(response)
             completion: RunnerEvent | None = None
-            async for event in self.runner.run(question, context, conversation.codex_session_id):
-                if event.type == "complete":
-                    completion = event
-                    continue
-                if event.type == "delta":
-                    text = event.payload.get("text")
-                    if isinstance(text, str):
-                        partial_text.append(text)
-                run_id = event.payload.get("run_id")
+            try:
+                async for event in self.runner.run(
+                    question,
+                    context,
+                    conversation.codex_session_id,
+                ):
+                    if event.type == "complete":
+                        completion = event
+                        continue
+                    if event.type == "delta":
+                        text = event.payload.get("text")
+                        if isinstance(text, str):
+                            partial_text.append(text)
+                    run_id = event.payload.get("run_id")
+                    runtime = self._active.get(turn_id)
+                    if runtime is not None and isinstance(run_id, str):
+                        runtime.run_id = run_id
+                    await self._append(turn_id, event.type, event.payload)
+            finally:
                 runtime = self._active.get(turn_id)
-                if runtime is not None and isinstance(run_id, str):
-                    runtime.run_id = run_id
-                await self._append(turn_id, event.type, event.payload)
+                if runtime is not None:
+                    runtime.run_id = None
             if completion is None:
                 raise RuntimeError("Codex runner completed without a final answer")
             await self._commit_completion(turn_id, completion, emitted_warnings=emitted_warnings)
@@ -286,7 +300,10 @@ class TurnSupervisor:
         if raw_session is not None and not isinstance(raw_session, str):
             raise ValueError("Codex completion has an invalid session ID")
         session_id = raw_session
-        citations = [self._enrich_citation(item) for item in answer.citations]
+        citations = await asyncio.to_thread(
+            self._enrich_citations,
+            answer.citations,
+        )
         for warning in answer.warnings:
             if warning not in emitted_warnings:
                 emitted_warnings.add(warning)
@@ -306,6 +323,12 @@ class TurnSupervisor:
         )
         await self._notify(turn_id)
 
+    def _enrich_citations(
+        self,
+        citations: list[AnswerCitation],
+    ) -> list[EnrichedCitation]:
+        return [self._enrich_citation(citation) for citation in citations]
+
     def _enrich_citation(self, citation: AnswerCitation) -> EnrichedCitation:
         record = self.retrieval.repository.get_chunk(citation.chunk_id)
         if record is None:
@@ -314,6 +337,21 @@ class TurnSupervisor:
         source_pdf = alignment.source_pdf if alignment is not None else record.source_pdf
         if not source_pdf:
             raise ValueError(f"citation {citation.chunk_id!r} has no source PDF")
+        location = (
+            self.citation_locator.locate(record, alignment, citation.quote)
+            if self.citation_locator is not None
+            else None
+        )
+        pdf_page_start = (
+            location.page_number
+            if location is not None
+            else alignment.pdf_page_start if alignment is not None else None
+        )
+        pdf_page_end = (
+            location.page_number
+            if location is not None
+            else alignment.pdf_page_end if alignment is not None else None
+        )
         return EnrichedCitation(
             **citation.model_dump(),
             title=record.title,
@@ -324,9 +362,9 @@ class TurnSupervisor:
             effective_to=record.effective_to,
             source_id=source_id_for(record.register_id, record.volume),
             source_pdf=source_pdf,
-            pdf_page_start=(alignment.pdf_page_start if alignment else None),
-            pdf_page_end=(alignment.pdf_page_end if alignment else None),
-            highlight_quote=(alignment.highlight_quote if alignment else None),
+            pdf_page_start=pdf_page_start,
+            pdf_page_end=pdf_page_end,
+            highlight_quote=citation.quote,
         )
 
     async def _append(self, turn_id: str, event_type: str, payload: Mapping[str, object]) -> None:
@@ -374,9 +412,14 @@ def create_app(
             QdrantHybridStore(settings),
             context_limit=settings.context_limit,
         )
-    active_runner = runner or CodexRunner(settings)
-    supervisor = TurnSupervisor(active_database, retrieval, active_runner)
     sources = {source.source_id: source for source in retrieval.repository.list_sources()}
+    active_runner = runner or CodexRunner(settings)
+    supervisor = TurnSupervisor(
+        active_database,
+        retrieval,
+        active_runner,
+        citation_locator=PdfQuoteLocator(settings.root),
+    )
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:

@@ -11,7 +11,16 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 InstrumentKind = Literal["act", "regulation", "amending_act"]
 RecordKind = Literal["provision", "tariff_item", "definition", "endnote"]
 AmendmentStatus = Literal["incorporated", "unincorporated", "not_applicable"]
+MAX_CITATION_QUOTE_CHARS = 500
 NonEmptyStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+CitationQuoteStr = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True,
+        min_length=1,
+        max_length=MAX_CITATION_QUOTE_CHARS,
+    ),
+]
 
 
 def source_id_for(register_id: str, volume: int) -> str:
@@ -268,7 +277,7 @@ class IndexMetadata(ContractModel):
 class AnswerCitation(ContractModel):
     chunk_id: NonEmptyStr
     label: NonEmptyStr
-    quote: NonEmptyStr
+    quote: CitationQuoteStr
     note: str | None = None
 
 

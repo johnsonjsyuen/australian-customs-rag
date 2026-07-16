@@ -114,6 +114,295 @@ def test_search_passes_filters_and_enriches_ranked_hits_in_store_order() -> None
     assert response.hits[0].alignment == make_alignment(higher_rank, 2)
 
 
+def test_search_without_an_explicit_date_filters_to_today() -> None:
+    fixed_today = date(2026, 7, 17)
+    record = make_record()
+    store = FakeStore([RankedChunk(chunk_id=record.chunk_id, score=0.9)])
+    service = RetrievalService(
+        CorpusRepository([record], []),
+        store,
+        today=lambda: fixed_today,
+    )
+
+    service.search("authority to deal")
+
+    assert store.search_calls[0][1].as_of == fixed_today
+
+
+def test_search_prepends_an_exact_provision_explicitly_named_in_the_question() -> None:
+    exact = make_record(
+        provision="71AAAB",
+        heading="Passenger declarations",
+        source_text="Duty and other import charges must be paid before authority is given.",
+    )
+    distractor = make_record(
+        provision="71",
+        heading="General authority",
+        source_text="A Collector may give an authority to deal.",
+    )
+    store = FakeStore([RankedChunk(chunk_id=distractor.chunk_id, score=0.95)])
+    service = RetrievalService(CorpusRepository([exact, distractor], []), store)
+
+    response = service.search(
+        "What payment is required under section 71AAAB?",
+        as_of=date(2026, 7, 1),
+    )
+
+    assert [hit.record.chunk_id for hit in response.hits] == [
+        exact.chunk_id,
+        distractor.chunk_id,
+    ]
+    assert response.hits[0].score == 1.0
+
+
+@pytest.mark.parametrize("kind", ["regulation", "subregulation", "reg", "rr", "r"])
+def test_regulation_reference_adds_only_regulation_exact_hit_before_ranked_hits(
+    kind: str,
+) -> None:
+    act = make_record(
+        provision="28",
+        heading="Power to require information",
+        source_text="The Comptroller-General may require information.",
+    )
+    regulation = make_record(
+        title="Customs Regulation 2015",
+        title_id="F2015L00163",
+        register_id="F2026C00077",
+        source_docx="corpus/raw/customs-regulation/customs-regulation.docx",
+        source_pdf="corpus/raw/customs-regulation/customs-regulation.pdf",
+        source_url="https://www.legislation.gov.au/F2026C00077",
+        instrument_kind="regulation",
+        provision="28",
+        heading="Information requirements",
+        source_text="A notice must state the information required.",
+    )
+    store = FakeStore(
+        [
+            RankedChunk(chunk_id=act.chunk_id, score=0.91),
+            RankedChunk(chunk_id=regulation.chunk_id, score=0.83),
+        ]
+    )
+    service = RetrievalService(CorpusRepository([act, regulation], []), store)
+
+    response = service.search(f"What does {kind} 28 require?", as_of=date(2026, 7, 1))
+
+    assert [hit.record.chunk_id for hit in response.hits] == [
+        regulation.chunk_id,
+        act.chunk_id,
+    ]
+    assert [hit.score for hit in response.hits] == [1.0, 0.91]
+
+
+@pytest.mark.parametrize("kind", ["section", "subsection", "s", "ss"])
+def test_section_reference_adds_only_act_exact_hit_before_ranked_hits(kind: str) -> None:
+    act = make_record(
+        provision="28",
+        heading="Power to require information",
+        source_text="The Comptroller-General may require information.",
+    )
+    regulation = make_record(
+        title="Customs Regulation 2015",
+        title_id="F2015L00163",
+        register_id="F2026C00077",
+        source_docx="corpus/raw/customs-regulation/customs-regulation.docx",
+        source_pdf="corpus/raw/customs-regulation/customs-regulation.pdf",
+        source_url="https://www.legislation.gov.au/F2026C00077",
+        instrument_kind="regulation",
+        provision="28",
+        heading="Information requirements",
+        source_text="A notice must state the information required.",
+    )
+    store = FakeStore(
+        [
+            RankedChunk(chunk_id=regulation.chunk_id, score=0.91),
+            RankedChunk(chunk_id=act.chunk_id, score=0.83),
+        ]
+    )
+    service = RetrievalService(CorpusRepository([act, regulation], []), store)
+
+    response = service.search(f"What does {kind} 28 require?", as_of=date(2026, 7, 1))
+
+    assert [hit.record.chunk_id for hit in response.hits] == [
+        act.chunk_id,
+        regulation.chunk_id,
+    ]
+    assert [hit.score for hit in response.hits] == [1.0, 0.91]
+
+
+def test_explicit_act_title_filter_does_not_override_regulation_reference_kind() -> None:
+    act = make_record(
+        provision="28",
+        heading="Power to require information",
+        source_text="The Comptroller-General may require information.",
+    )
+    service = RetrievalService(CorpusRepository([act], []), FakeStore([]))
+
+    response = service.search(
+        "What does regulation 28 require?",
+        title_ids=[act.title_id],
+        as_of=date(2026, 7, 1),
+    )
+
+    assert response.hits == []
+
+
+def test_explicit_mixed_title_filter_intersects_regulation_reference_kind() -> None:
+    act = make_record(
+        provision="28",
+        heading="Power to require information",
+        source_text="The Comptroller-General may require information.",
+    )
+    regulation = make_record(
+        title="Customs Regulation 2015",
+        title_id="F2015L00163",
+        register_id="F2026C00077",
+        source_docx="corpus/raw/customs-regulation/customs-regulation.docx",
+        source_pdf="corpus/raw/customs-regulation/customs-regulation.pdf",
+        source_url="https://www.legislation.gov.au/F2026C00077",
+        instrument_kind="regulation",
+        provision="28",
+        heading="Information requirements",
+        source_text="A notice must state the information required.",
+    )
+    store = FakeStore(
+        [
+            RankedChunk(chunk_id=act.chunk_id, score=0.91),
+            RankedChunk(chunk_id=regulation.chunk_id, score=0.83),
+        ]
+    )
+    service = RetrievalService(CorpusRepository([act, regulation], []), store)
+
+    response = service.search(
+        "What does regulation 28 require?",
+        title_ids=[act.title_id, regulation.title_id],
+        as_of=date(2026, 7, 1),
+    )
+
+    assert [hit.record.chunk_id for hit in response.hits] == [
+        regulation.chunk_id,
+        act.chunk_id,
+    ]
+    assert [hit.score for hit in response.hits] == [1.0, 0.91]
+
+
+def test_explicit_empty_title_filter_does_not_add_exact_reference_hits() -> None:
+    act = make_record(
+        provision="28",
+        heading="Power to require information",
+        source_text="The Comptroller-General may require information.",
+    )
+    service = RetrievalService(CorpusRepository([act], []), FakeStore([]))
+
+    response = service.search(
+        "What does section 28 require?",
+        title_ids=[],
+        as_of=date(2026, 7, 1),
+    )
+
+    assert response.hits == []
+
+
+def test_item_reference_may_add_exact_hits_from_act_and_regulation_sources() -> None:
+    act = make_record(
+        provision="28",
+        heading="Power to require information",
+        source_text="The Comptroller-General may require information.",
+    )
+    regulation = make_record(
+        title="Customs Regulation 2015",
+        title_id="F2015L00163",
+        register_id="F2026C00077",
+        source_docx="corpus/raw/customs-regulation/customs-regulation.docx",
+        source_pdf="corpus/raw/customs-regulation/customs-regulation.pdf",
+        source_url="https://www.legislation.gov.au/F2026C00077",
+        instrument_kind="regulation",
+        provision="28",
+        heading="Information requirements",
+        source_text="A notice must state the information required.",
+    )
+    service = RetrievalService(CorpusRepository([act, regulation], []), FakeStore([]))
+
+    response = service.search("What does item 28 require?", as_of=date(2026, 7, 1))
+
+    assert [hit.record.chunk_id for hit in response.hits] == [
+        act.chunk_id,
+        regulation.chunk_id,
+    ]
+
+
+def test_multiple_reference_exact_hits_preserve_mention_order() -> None:
+    act = make_record(
+        provision="28",
+        heading="Power to require information",
+        source_text="The Comptroller-General may require information.",
+    )
+    regulation = make_record(
+        title="Customs Regulation 2015",
+        title_id="F2015L00163",
+        register_id="F2026C00077",
+        source_docx="corpus/raw/customs-regulation/customs-regulation.docx",
+        source_pdf="corpus/raw/customs-regulation/customs-regulation.pdf",
+        source_url="https://www.legislation.gov.au/F2026C00077",
+        instrument_kind="regulation",
+        provision="29",
+        heading="Information requirements",
+        source_text="A notice must state the information required.",
+    )
+    service = RetrievalService(CorpusRepository([act, regulation], []), FakeStore([]))
+
+    response = service.search(
+        "Compare regulation 29 with section 28 and r 29.",
+        as_of=date(2026, 7, 1),
+    )
+
+    assert [hit.record.chunk_id for hit in response.hits] == [
+        regulation.chunk_id,
+        act.chunk_id,
+    ]
+
+
+def test_grouped_section_references_add_every_exact_hit_in_mention_order() -> None:
+    section_28 = make_record(
+        provision="28",
+        heading="Power to require information",
+        source_text="The Comptroller-General may require information.",
+    )
+    section_29 = make_record(
+        provision="29",
+        heading="Giving information",
+        source_text="The information must be given in writing.",
+    )
+    service = RetrievalService(
+        CorpusRepository([section_28, section_29], []),
+        FakeStore([]),
+    )
+
+    response = service.search("Compare sections 28 and 29.", as_of=date(2026, 7, 1))
+
+    assert [hit.record.chunk_id for hit in response.hits] == [
+        section_28.chunk_id,
+        section_29.chunk_id,
+    ]
+
+
+def test_grouped_ss_references_parse_comma_and_conjunction_tails() -> None:
+    sections = [
+        make_record(
+            provision=provision,
+            heading=f"Section {provision}",
+            source_text=f"Text for section {provision}.",
+        )
+        for provision in ("71", "72", "73")
+    ]
+    service = RetrievalService(CorpusRepository(sections, []), FakeStore([]))
+
+    response = service.search("Compare ss 71, 72 and 73.", as_of=date(2026, 7, 1))
+
+    assert [hit.record.chunk_id for hit in response.hits] == [
+        section.chunk_id for section in sections
+    ]
+
+
 @pytest.mark.parametrize("query", ["", "   ", "\n\t"])
 def test_search_rejects_empty_queries_without_calling_store(query: str) -> None:
     store = FakeStore([])
@@ -186,6 +475,101 @@ def test_build_context_keeps_whole_ranked_records_within_the_cap() -> None:
     assert "second record" not in context.rendered_context
 
 
+def test_build_context_keeps_ranked_prefix_after_oversized_nonmandatory_hit() -> None:
+    first = make_record(source_text="first ranked record")
+    oversized = make_record(
+        provision="71AAA",
+        heading="Oversized ranked record",
+        source_text="oversized record " * 300,
+    )
+    smaller = make_record(
+        provision="71AAB",
+        heading="Smaller ranked record",
+        source_text="smaller third record",
+    )
+    repository = CorpusRepository([first, oversized, smaller], [])
+    first_hit = SearchHit(record=first, score=0.9)
+    oversized_hit = SearchHit(record=oversized, score=0.8)
+    smaller_hit = SearchHit(record=smaller, score=0.7)
+    uncapped = RetrievalService(repository, FakeStore([]), context_limit=100_000)
+    first_context = uncapped.build_context(
+        SearchResponse(query="goods", hits=[first_hit])
+    )
+    first_and_smaller_context = uncapped.build_context(
+        SearchResponse(query="goods", hits=[first_hit, smaller_hit])
+    )
+    service = RetrievalService(
+        repository,
+        FakeStore([]),
+        context_limit=len(first_and_smaller_context.rendered_context),
+    )
+
+    context = service.build_context(
+        SearchResponse(
+            query="goods",
+            hits=[first_hit, oversized_hit, smaller_hit],
+        )
+    )
+
+    assert context.rendered_context == first_context.rendered_context
+    assert context.allowed_chunk_ids == {first.chunk_id}
+    assert smaller.chunk_id not in context.rendered_context
+
+
+def test_build_context_reserves_space_for_mandatory_tariff_amendment_hit() -> None:
+    repository, tariff = make_tariff_repository()
+    amendment = next(
+        record for record in repository.records if record.title_id == "C2026A00059"
+    )
+    large_tariff = tariff.model_copy(
+        update={"text": f"{tariff.text}\n{'A large tariff record. ' * 300}"}
+    )
+    repository = CorpusRepository([large_tariff, amendment], [])
+    store = FakeStore([RankedChunk(chunk_id=large_tariff.chunk_id, score=0.9)])
+    uncapped = RetrievalService(repository, store, context_limit=100_000)
+    response = uncapped.search(
+        "tariff item for pure-bred breeding horses",
+        as_of=date(2026, 7, 1),
+    )
+    amendment_hit = next(
+        hit for hit in response.hits if hit.record.title_id == "C2026A00059"
+    )
+    mandatory_only = uncapped.build_context(
+        SearchResponse(query=response.query, hits=[amendment_hit], warnings=response.warnings)
+    )
+    service = RetrievalService(
+        repository,
+        store,
+        context_limit=len(mandatory_only.rendered_context),
+    )
+
+    context = service.build_context(response)
+
+    assert context.allowed_chunk_ids == {amendment.chunk_id}
+    assert amendment.chunk_id in context.rendered_context
+    assert amendment.title_id in context.rendered_context
+    assert amendment.text in context.rendered_context
+    assert large_tariff.chunk_id not in context.rendered_context
+
+
+def test_build_context_rejects_cap_smaller_than_mandatory_amendment_blocks() -> None:
+    repository, _ = make_tariff_repository()
+    amendment = next(
+        record for record in repository.records if record.title_id == "C2026A00059"
+    )
+    response = SearchResponse(
+        query="tariff item for horses",
+        hits=[SearchHit(record=amendment, score=0.0)],
+    )
+    service = RetrievalService(repository, FakeStore([]), context_limit=1)
+
+    with pytest.raises(
+        ValueError,
+        match=r"mandatory C2026A00059 Customs Tariff Act amendment context.*context_limit",
+    ):
+        service.build_context(response)
+
+
 def test_exact_lookup_wrappers_return_pdf_enriched_hits() -> None:
     provision = make_record(defined_terms=["authority to deal"])
     alignment = make_alignment(provision, 2)
@@ -199,6 +583,40 @@ def test_exact_lookup_wrappers_return_pdf_enriched_hits() -> None:
     assert exact == SearchHit(record=provision, alignment=alignment, score=1.0)
     assert definitions == [SearchHit(record=provision, alignment=alignment, score=1.0)]
     assert service.get_provision("C1901A00006", "missing", None) is None
+
+
+def test_exact_lookups_without_an_explicit_date_use_today(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fixed_today = date(2026, 4, 15)
+    provision = make_record(defined_terms=["authority to deal"])
+    repository = CorpusRepository([provision], [])
+    provision_dates: list[date | None] = []
+    definition_dates: list[date | None] = []
+    original_get_provision = repository.get_provision
+    original_find_defined_term = repository.find_defined_term
+
+    def record_provision_date(
+        title_id: str, provision_name: str, as_of: date | None
+    ) -> ProvisionRecord | None:
+        provision_dates.append(as_of)
+        return original_get_provision(title_id, provision_name, as_of)
+
+    def record_definition_date(
+        term: str, title_id: str | None, as_of: date | None
+    ) -> list[ProvisionRecord]:
+        definition_dates.append(as_of)
+        return original_find_defined_term(term, title_id, as_of)
+
+    monkeypatch.setattr(repository, "get_provision", record_provision_date)
+    monkeypatch.setattr(repository, "find_defined_term", record_definition_date)
+    service = RetrievalService(repository, FakeStore([]), today=lambda: fixed_today)
+
+    service.get_provision(provision.title_id, provision.provision)
+    service.find_defined_term("authority to deal", provision.title_id)
+
+    assert provision_dates == [fixed_today]
+    assert definition_dates == [fixed_today]
 
 
 def make_tariff_repository(*, linked: bool = True) -> tuple[CorpusRepository, ProvisionRecord]:
@@ -232,9 +650,10 @@ def make_tariff_repository(*, linked: bool = True) -> tuple[CorpusRepository, Pr
         source_url=f"https://www.legislation.gov.au/{amendment_id}",
         instrument_kind="amending_act",
         amendment_status="unincorporated",
-        provision="1",
-        heading="Fuel tariff amendment",
-        source_text="Amend the Customs Tariff Act 1995.",
+        part="Customs Tariff Act 1995",
+        provision="Schedule 1 item 1",
+        heading="Subsection 19AABA(1)",
+        source_text="Repeal subsection 19AABA(1) and substitute the new fuel duty rate.",
     )
     return CorpusRepository([tariff, amendment], []), tariff
 
@@ -276,6 +695,143 @@ def test_unfiltered_post_commencement_search_conservatively_applies_tariff_overl
         EffectiveDateScope(("C2004A04997",), date(2026, 6, 30)),
         EffectiveDateScope(("C2026A00059",), date(2026, 7, 1)),
     )
+
+
+def test_unfiltered_post_commencement_search_omits_tariff_overlay_for_unrelated_hit() -> None:
+    repository, tariff = make_tariff_repository()
+    unrelated = make_record(
+        provision="71AAAI",
+        heading="Authority to deal",
+        source_text="The Collector may grant an authority to deal with imported goods.",
+    )
+    repository = CorpusRepository([*repository.records, unrelated], [])
+    store = FakeStore([RankedChunk(chunk_id=unrelated.chunk_id, score=0.9)])
+    service = RetrievalService(repository, store)
+
+    response = service.search(
+        "when may the Collector grant an authority to deal?",
+        as_of=date(2026, 7, 1),
+    )
+
+    assert response.warnings == []
+    assert [hit.record.chunk_id for hit in response.hits] == [unrelated.chunk_id]
+    assert store.search_calls[0][1].effective_date_scopes == (
+        EffectiveDateScope((tariff.title_id,), date(2026, 6, 30)),
+        EffectiveDateScope(("C2026A00059",), date(2026, 7, 1)),
+    )
+
+
+@pytest.mark.parametrize(
+    "date_token",
+    ["2026.07.01", "20260701", "01072026", "17072026"],
+)
+def test_unfiltered_post_commencement_date_token_does_not_activate_tariff_overlay(
+    date_token: str,
+) -> None:
+    repository, _ = make_tariff_repository()
+    unrelated = make_record(
+        provision="71AAAI",
+        heading="Authority to deal",
+        source_text="The Collector may grant an authority to deal with imported goods.",
+    )
+    repository = CorpusRepository([*repository.records, unrelated], [])
+    store = FakeStore([RankedChunk(chunk_id=unrelated.chunk_id, score=0.9)])
+    service = RetrievalService(repository, store)
+
+    response = service.search(
+        f"What authority applied on {date_token}?",
+        as_of=date(2026, 7, 1),
+    )
+
+    assert response.warnings == []
+    assert [hit.record.chunk_id for hit in response.hits] == [unrelated.chunk_id]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Customs Tariff treatment for horses",
+        "tariff item for horses",
+        "tariff code for horses",
+        "C98 treatment for horses",
+        "classification 0101.21.00",
+        "classification 01012100",
+        "classification 2008.11.10",
+        "tariff classification for horses",
+        "tariff heading 0101",
+        "what tariff applies?",
+        "classification 01072026",
+        "HS 17072026",
+    ],
+)
+def test_tariff_identifying_query_activates_overlay_without_tariff_ranked_hit(
+    query: str,
+) -> None:
+    repository, _ = make_tariff_repository()
+    unrelated = make_record(
+        provision="71AAAI",
+        heading="Authority to deal",
+        source_text="The Collector may grant an authority to deal with imported goods.",
+    )
+    repository = CorpusRepository([*repository.records, unrelated], [])
+    store = FakeStore([RankedChunk(chunk_id=unrelated.chunk_id, score=0.9)])
+    service = RetrievalService(repository, store)
+
+    response = service.search(query, as_of=date(2026, 7, 1))
+
+    assert any("C2026A00059" in warning for warning in response.warnings)
+    assert any(hit.record.title_id == "C2026A00059" for hit in response.hits)
+
+
+def test_unfiltered_post_commencement_search_dates_the_primary_scope() -> None:
+    fixed_today = date(2026, 7, 10)
+    repository, tariff = make_tariff_repository()
+    store = FakeStore([RankedChunk(chunk_id=tariff.chunk_id, score=0.9)])
+    service = RetrievalService(repository, store, today=lambda: fixed_today)
+
+    service.search("what duty applies today?")
+
+    assert store.search_calls[0][1].as_of == fixed_today
+
+
+def test_tariff_transition_without_a_date_uses_injected_today() -> None:
+    fixed_today = date(2026, 7, 10)
+    repository, _ = make_tariff_repository()
+    service = RetrievalService(
+        repository,
+        FakeStore([]),
+        today=lambda: fixed_today,
+    )
+
+    transition = service._tariff_transition(None, None)
+
+    assert transition is not None
+    assert transition.effective_date_scopes[-1] == EffectiveDateScope(
+        ("C2026A00059",),
+        fixed_today,
+    )
+
+
+def test_post_commencement_search_always_supplies_customs_tariff_amendment_context() -> None:
+    repository, tariff = make_tariff_repository()
+    amendment = next(
+        record for record in repository.records if record.title_id == "C2026A00059"
+    )
+    store = FakeStore([RankedChunk(chunk_id=tariff.chunk_id, score=0.9)])
+    service = RetrievalService(repository, store)
+
+    response = service.search(
+        "tariff item for pure-bred breeding horses",
+        as_of=date(2026, 7, 1),
+    )
+    context = service.build_context(response)
+
+    assert [hit.record.chunk_id for hit in response.hits] == [
+        tariff.chunk_id,
+        amendment.chunk_id,
+    ]
+    assert amendment.chunk_id in context.allowed_chunk_ids
+    assert amendment.text in context.rendered_context
 
 
 def test_post_commencement_exact_tariff_lookup_uses_c98_cutoff() -> None:

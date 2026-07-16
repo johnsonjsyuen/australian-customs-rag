@@ -166,11 +166,13 @@ class CorpusRepository:
     ) -> list[ProvisionRecord]:
         """Return exact defined-term records, optionally scoped by title and date."""
 
+        normalized_term = _normalize(term)
         normalized_title = _normalize(title_id) if title_id is not None else None
         return [
             record
-            for record in self._defined_terms.get(_normalize(term), ())
-            if (normalized_title is None or _normalize(record.title_id) == normalized_title)
+            for record in self._defined_terms.get(normalized_term, ())
+            if normalized_term in _normalize(record.text)
+            and (normalized_title is None or _normalize(record.title_id) == normalized_title)
             and (as_of is None or record.applies_on(as_of))
         ]
 

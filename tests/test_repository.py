@@ -246,6 +246,28 @@ def test_find_defined_term_normalizes_filters_and_orders_results() -> None:
     assert len(repository.find_defined_term("airport", None, None)) == 3
 
 
+def test_find_defined_term_ignores_child_metadata_without_term_text() -> None:
+    definition = make_record(
+        chunk_index=1,
+        chunk_count=2,
+        source_text="petrol includes benzine and gasoline.",
+        defined_terms=["petrol", "warehouse licence"],
+    )
+    adjacent_child = make_record(
+        chunk_index=2,
+        chunk_count=2,
+        source_text="warehouse licence has the meaning given by the Act.",
+        defined_terms=["petrol", "warehouse licence"],
+    )
+    repository = CorpusRepository([adjacent_child, definition], [])
+
+    matches = repository.find_defined_term(
+        " PETROL ", " c1901a00006 ", date(2026, 3, 28)
+    )
+
+    assert [record.chunk_id for record in matches] == [definition.chunk_id]
+
+
 def test_list_sources_deduplicates_register_volume_and_is_deterministic() -> None:
     same_volume = make_record(provision="99", heading="Later", source_text="later")
     volume_two = make_record(

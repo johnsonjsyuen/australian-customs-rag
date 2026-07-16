@@ -30,6 +30,11 @@ def test_real_corpus_has_expected_law_versions_and_pdf_coverage() -> None:
         "C1901A00006",
         date(2026, 7, 16),
     )
+    petrol = repository.find_defined_term(
+        "petrol",
+        "F2015L00375",
+        date(2026, 7, 16),
+    )
     sources = repository.list_sources()
     operative = [record for record in repository.records if record.operative]
     mapped = [
@@ -41,6 +46,8 @@ def test_real_corpus_has_expected_law_versions_and_pdf_coverage() -> None:
 
     assert authority is not None
     assert airport
+    assert [record.chunk_id for record in petrol] == ["F2015L00375:4:v1:c1"]
+    assert "petrol includes:" in petrol[0].text.casefold()
     assert len(repository.records) == 16_673
     assert len({record.chunk_id for record in repository.records}) == len(repository.records)
     assert any(source.instrument_kind == "regulation" for source in sources)

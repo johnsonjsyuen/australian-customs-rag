@@ -1,0 +1,180 @@
+{
+  "schema_version": 1,
+  "downloaded_at": "2026-07-16",
+  "timezone": "Australia/Melbourne",
+  "publisher": "Australian Government, Federal Register of Legislation",
+  "documents": [
+    {
+      "title": "Customs Act 1901",
+      "title_id": "C1901A00006",
+      "register_id": "C2026C00161",
+      "compilation_number": "191",
+      "compilation_date": "2026-03-28",
+      "effective_from": "2026-03-28",
+      "effective_to": null,
+      "status_at_download": "in_force",
+      "commenced_unincorporated_amendments": false,
+      "source_page": "https://www.legislation.gov.au/C1901A00006/latest/downloads",
+      "volumes": [
+        {
+          "volume": 1,
+          "contents": "sections 1-126C",
+          "docx": "raw/customs-act-1901/customs-act-1901-c191-vol-1.docx",
+          "docx_url": "https://www.legislation.gov.au/C1901A00006/2026-03-28/2026-03-28/text/original/word/1",
+          "pdf": "raw/customs-act-1901/customs-act-1901-c191-vol-1.pdf",
+          "pdf_url": "https://www.legislation.gov.au/C1901A00006/2026-03-28/2026-03-28/text/original/pdf/1"
+        },
+        {
+          "volume": 2,
+          "contents": "sections 126D-183UAA",
+          "docx": "raw/customs-act-1901/customs-act-1901-c191-vol-2.docx",
+          "docx_url": "https://www.legislation.gov.au/C1901A00006/2026-03-28/2026-03-28/text/original/word/2",
+          "pdf": "raw/customs-act-1901/customs-act-1901-c191-vol-2.pdf",
+          "pdf_url": "https://www.legislation.gov.au/C1901A00006/2026-03-28/2026-03-28/text/original/pdf/2"
+        },
+        {
+          "volume": 3,
+          "contents": "sections 183UA-269SK",
+          "docx": "raw/customs-act-1901/customs-act-1901-c191-vol-3.docx",
+          "docx_url": "https://www.legislation.gov.au/C1901A00006/2026-03-28/2026-03-28/text/original/word/3",
+          "pdf": "raw/customs-act-1901/customs-act-1901-c191-vol-3.pdf",
+          "pdf_url": "https://www.legislation.gov.au/C1901A00006/2026-03-28/2026-03-28/text/original/pdf/3"
+        },
+        {
+          "volume": 4,
+          "contents": "sections 269SM-279 and Schedule",
+          "docx": "raw/customs-act-1901/customs-act-1901-c191-vol-4.docx",
+          "docx_url": "https://www.legislation.gov.au/C1901A00006/2026-03-28/2026-03-28/text/original/word/4",
+          "pdf": "raw/customs-act-1901/customs-act-1901-c191-vol-4.pdf",
+          "pdf_url": "https://www.legislation.gov.au/C1901A00006/2026-03-28/2026-03-28/text/original/pdf/4"
+        },
+        {
+          "volume": 5,
+          "contents": "Endnotes",
+          "docx": "raw/customs-act-1901/customs-act-1901-c191-vol-5.docx",
+          "docx_url": "https://www.legislation.gov.au/C1901A00006/2026-03-28/2026-03-28/text/original/word/5",
+          "pdf": "raw/customs-act-1901/customs-act-1901-c191-vol-5.pdf",
+          "pdf_url": "https://www.legislation.gov.au/C1901A00006/2026-03-28/2026-03-28/text/original/pdf/5"
+        }
+      ]
+    },
+    {
+      "title": "Customs Tariff Act 1995",
+      "title_id": "C2004A04997",
+      "register_id": "C2026C00158",
+      "compilation_number": "98",
+      "compilation_date": "2026-04-01",
+      "effective_from": "2026-04-01",
+      "effective_to": "2026-06-30",
+      "status_at_download": "in_force_with_commenced_unincorporated_amendment",
+      "commenced_unincorporated_amendments": true,
+      "rectified": true,
+      "rectification_note": "Retrospective amendment by Schedule 1 of the Customs Tariff Amendment (Draught Beer) Act 2026 incorporated in the downloaded rectified version.",
+      "source_page": "https://www.legislation.gov.au/C2004A04997/latest/downloads",
+      "unincorporated_amendment_register_ids": [
+        "C2026A00059"
+      ],
+      "volumes": [
+        {
+          "volume": 1,
+          "contents": "sections 1-22 and Schedules 2 and 3 (Chapters 1-15)",
+          "docx": "raw/customs-tariff-act-1995/customs-tariff-act-1995-c98-rectified-vol-1.docx",
+          "docx_url": "https://www.legislation.gov.au/C2004A04997/2026-04-01/2026-04-01/text/1/word/1",
+          "pdf": "raw/customs-tariff-act-1995/customs-tariff-act-1995-c98-rectified-vol-1.pdf",
+          "pdf_url": "https://www.legislation.gov.au/C2004A04997/2026-04-01/2026-04-01/text/1/pdf/1"
+        },
+        {
+          "volume": 2,
+          "contents": "Schedule 3 (Chapters 16-38)",
+          "docx": "raw/customs-tariff-act-1995/customs-tariff-act-1995-c98-rectified-vol-2.docx",
+          "docx_url": "https://www.legislation.gov.au/C2004A04997/2026-04-01/2026-04-01/text/1/word/2",
+          "pdf": "raw/customs-tariff-act-1995/customs-tariff-act-1995-c98-rectified-vol-2.pdf",
+          "pdf_url": "https://www.legislation.gov.au/C2004A04997/2026-04-01/2026-04-01/text/1/pdf/2"
+        },
+        {
+          "volume": 3,
+          "contents": "Schedule 3 (Chapters 39-59)",
+          "docx": "raw/customs-tariff-act-1995/customs-tariff-act-1995-c98-rectified-vol-3.docx",
+          "docx_url": "https://www.legislation.gov.au/C2004A04997/2026-04-01/2026-04-01/text/1/word/3",
+          "pdf": "raw/customs-tariff-act-1995/customs-tariff-act-1995-c98-rectified-vol-3.pdf",
+          "pdf_url": "https://www.legislation.gov.au/C2004A04997/2026-04-01/2026-04-01/text/1/pdf/3"
+        },
+        {
+          "volume": 4,
+          "contents": "Schedule 3 (Chapters 60-73)",
+          "docx": "raw/customs-tariff-act-1995/customs-tariff-act-1995-c98-rectified-vol-4.docx",
+          "docx_url": "https://www.legislation.gov.au/C2004A04997/2026-04-01/2026-04-01/text/1/word/4",
+          "pdf": "raw/customs-tariff-act-1995/customs-tariff-act-1995-c98-rectified-vol-4.pdf",
+          "pdf_url": "https://www.legislation.gov.au/C2004A04997/2026-04-01/2026-04-01/text/1/pdf/4"
+        },
+        {
+          "volume": 5,
+          "contents": "Schedule 3 (Chapters 74-97)",
+          "docx": "raw/customs-tariff-act-1995/customs-tariff-act-1995-c98-rectified-vol-5.docx",
+          "docx_url": "https://www.legislation.gov.au/C2004A04997/2026-04-01/2026-04-01/text/1/word/5",
+          "pdf": "raw/customs-tariff-act-1995/customs-tariff-act-1995-c98-rectified-vol-5.pdf",
+          "pdf_url": "https://www.legislation.gov.au/C2004A04997/2026-04-01/2026-04-01/text/1/pdf/5"
+        },
+        {
+          "volume": 6,
+          "contents": "Schedules 4-16",
+          "docx": "raw/customs-tariff-act-1995/customs-tariff-act-1995-c98-rectified-vol-6.docx",
+          "docx_url": "https://www.legislation.gov.au/C2004A04997/2026-04-01/2026-04-01/text/1/word/6",
+          "pdf": "raw/customs-tariff-act-1995/customs-tariff-act-1995-c98-rectified-vol-6.pdf",
+          "pdf_url": "https://www.legislation.gov.au/C2004A04997/2026-04-01/2026-04-01/text/1/pdf/6"
+        },
+        {
+          "volume": 7,
+          "contents": "Endnotes",
+          "docx": "raw/customs-tariff-act-1995/customs-tariff-act-1995-c98-rectified-vol-7.docx",
+          "docx_url": "https://www.legislation.gov.au/C2004A04997/2026-04-01/2026-04-01/text/1/word/7",
+          "pdf": "raw/customs-tariff-act-1995/customs-tariff-act-1995-c98-rectified-vol-7.pdf",
+          "pdf_url": "https://www.legislation.gov.au/C2004A04997/2026-04-01/2026-04-01/text/1/pdf/7"
+        }
+      ]
+    },
+    {
+      "title": "Customs Regulation 2015",
+      "title_id": "F2015L00375",
+      "register_id": "F2026C00589",
+      "compilation_number": "38",
+      "compilation_date": "2026-07-01",
+      "effective_from": "2026-07-01",
+      "effective_to": null,
+      "status_at_download": "in_force",
+      "commenced_unincorporated_amendments": false,
+      "source_page": "https://www.legislation.gov.au/F2015L00375/latest/downloads",
+      "volumes": [
+        {
+          "volume": 1,
+          "contents": "Complete compilation",
+          "docx": "raw/customs-regulation-2015/customs-regulation-2015-c38.docx",
+          "docx_url": "https://www.legislation.gov.au/F2015L00375/2026-07-01/2026-07-01/text/original/word",
+          "pdf": "raw/customs-regulation-2015/customs-regulation-2015-c38.pdf",
+          "pdf_url": "https://www.legislation.gov.au/F2015L00375/2026-07-01/2026-07-01/text/original/pdf"
+        }
+      ]
+    },
+    {
+      "title": "Treasury Laws Amendment (Fuel Excise Relief No. 2) Act 2026",
+      "title_id": "C2026A00059",
+      "register_id": "C2026A00059",
+      "act_number": "59 of 2026",
+      "version": "as_made",
+      "assent_date": "2026-06-30",
+      "relevant_commencement_date": "2026-07-01",
+      "relationship": "Schedule 1 items 1-4 amend the Customs Tariff Act 1995 and were commenced but unincorporated at download time.",
+      "source_page": "https://www.legislation.gov.au/C2026A00059/latest/downloads",
+      "volumes": [
+        {
+          "volume": 1,
+          "contents": "Complete as-made Act; Schedule 1 items 1-4 are relevant to the Customs Tariff Act 1995",
+          "docx": "raw/unincorporated-amendments/treasury-laws-amendment-fuel-excise-relief-no-2-act-2026.docx",
+          "docx_url": "https://www.legislation.gov.au/C2026A00059/asmade/2026-06-30/text/original/word",
+          "pdf": "raw/unincorporated-amendments/treasury-laws-amendment-fuel-excise-relief-no-2-act-2026.pdf",
+          "pdf_url": "https://www.legislation.gov.au/C2026A00059/asmade/2026-06-30/text/original/pdf"
+        }
+      ]
+    }
+  ]
+}

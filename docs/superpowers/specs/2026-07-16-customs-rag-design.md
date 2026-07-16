@@ -234,6 +234,7 @@ FastAPI exposes versioned routes:
 - `GET/POST /api/conversations`
 - `GET/PATCH/DELETE /api/conversations/{id}`
 - `GET /api/conversations/{id}/messages`
+- `PUT /api/conversations/{id}/document-state`
 - `POST /api/conversations/{id}/turns`
 - `GET /api/turns/{id}/events` as server-sent events
 - `DELETE /api/turns/{id}` to cancel

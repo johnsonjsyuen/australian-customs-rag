@@ -48,7 +48,7 @@ git commit -m "test: cover fixture indexing with embedded qdrant"
 
 Configure `pull_request` and default-branch `push` triggers, `contents: read`, and concurrency cancellation. Add these jobs:
 
-- `Python`: locked uv sync, complete pytest suite, Ruff, and strict mypy.
+- `Python`: locked uv sync, regenerate normalized artifacts with `uv run customs-rag ingest`, then run the complete pytest suite, Ruff, and strict mypy.
 - `Frontend`: npm lockfile install, Vitest, ESLint, production build/typecheck, Chrome installation, and ordinary Playwright tests.
 - `Index integration`: locked uv sync and only `tests/test_build_integration.py`.
 

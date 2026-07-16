@@ -8,7 +8,7 @@ Prevent changes from merging into the default branch unless the repository's exi
 
 Add one pull-request workflow with three independently visible jobs whose stable display names are `Python`, `Frontend`, and `Index integration`. The workflow also runs after pushes to the default branch, uses read-only repository permissions, cancels superseded runs, and installs dependencies from the checked-in Python and npm lockfiles.
 
-`Python` runs the existing pytest suite, Ruff checks, and strict mypy checks. `Frontend` runs the existing Vitest suite, ESLint, production build (including TypeScript checking), and the ordinary mocked Playwright browser workflow; the opt-in authenticated live workflow remains skipped. Keeping these jobs separate provides precise required-check failures and permits them to run concurrently.
+`Python` first regenerates the ignored normalized corpus from the 14 checked-in official source volumes, then runs the existing pytest suite, Ruff checks, and strict mypy checks. Regeneration makes the real-corpus tests reproducible in a clean checkout and avoids relying on a developer's ignored build artifacts. `Frontend` runs the existing Vitest suite, ESLint, production build (including TypeScript checking), and the ordinary mocked Playwright browser workflow; the opt-in authenticated live workflow remains skipped. Keeping these jobs separate provides precise required-check failures and permits them to run concurrently.
 
 ## Index integration test
 

@@ -2,10 +2,9 @@
 
 A local-first research application for the Australian **Customs Act 1901**,
 **Customs Tariff Act 1995**, **Customs Regulation 2015**, and the commenced but
-unincorporated 2026 tariff amendment. Choose the legal research date, ask
-questions in a persisted conversation, open a cited authorised PDF beside the
-answer, and jump to the highlighted legislation while keeping the complete PDF
-available.
+unincorporated 2026 tariff amendment. Ask questions in a persisted conversation,
+open a cited authorised PDF beside the answer, and jump to the highlighted
+legislation while keeping the complete PDF available.
 
 The application runs locally with an embedded hybrid search index. Answer
 generation uses your authenticated Codex CLI and can send the question,
@@ -34,10 +33,9 @@ uv run customs-rag serve
 
 Open [http://127.0.0.1:8000](http://127.0.0.1:8000).
 
-The **Research date** beside the question box defaults to the machine's local
-calendar date. It is stored with each turn and is authoritative for retrieval
-even if the question mentions a different date. Returning to a conversation
-restores its most recently used research date.
+Web research always applies the law in force on the API server's current local
+calendar date. The server stores that resolved date with each turn so retrieval,
+saved answers, and citations use one authoritative date.
 
 The first `build` downloads the local dense and BM25 embedding models and can
 take longer than later rebuilds. It creates normalized records and an embedded
@@ -224,17 +222,15 @@ uv run pytest tests/test_real_corpus.py -m integration -q
 With a running service and authenticated Codex CLI, the end-to-end workflow is:
 
 ```bash
-uv run python scripts/real_workflow.py \
-  --base-url http://127.0.0.1:8000 \
-  --as-of 2026-07-01
+uv run python scripts/real_workflow.py --base-url http://127.0.0.1:8000
 ```
 
-To exercise the same real service through the browser UI, including a dated
+To exercise the same real service through the browser UI, including a current-law
 follow-up turn and citation navigation into the full authorised PDF, run:
 
 ```bash
 CUSTOMS_RAG_LIVE_URL=http://127.0.0.1:8000 \
-  npm --prefix frontend run test:e2e -- --grep "real dated research turn"
+  npm --prefix frontend run test:e2e -- --grep "real current-law turn"
 ```
 
 The live browser test is opt-in because it uses the authenticated Codex CLI and

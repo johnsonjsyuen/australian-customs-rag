@@ -134,7 +134,6 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .message-user .message-avatar { color: #5c5141; background: #e8dfcd; }
 .message-body { min-width: 0; color: #293934; font-size: 13px; line-height: 1.62; }
 .message-author { display: block; margin: 3px 0 7px; color: #6b7773; font-size: 9px; font-weight: 750; letter-spacing: .09em; text-transform: uppercase; }
-.research-date-badge { display: inline-flex; align-items: center; margin: 0 0 9px; padding: 3px 7px; color: #49655d; background: #edf3f0; border: 1px solid #cedbd6; border-radius: 999px; font-size: 9px; font-weight: 650; letter-spacing: .02em; }
 .message-user .message-body { padding: 10px 13px; background: #f0f2ee; border: 1px solid #e0e4df; border-radius: 2px 10px 10px 10px; }
 .message-user .message-author { margin-top: 0; }
 .message-failed .message-body { padding-left: 11px; border-left: 3px solid var(--danger); }
@@ -178,12 +177,6 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 
 .composer { padding: 12px 22px 14px; background: #f8f7f2; border-top: 1px solid #dedfd9; box-shadow: 0 -9px 24px rgb(29 48 42 / 4%); }
 .composer > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
-.composer-date { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 2px 7px; color: #65736e; font-size: 9px; }
-.composer-date label { font-weight: 750; letter-spacing: .04em; text-transform: uppercase; }
-.composer-date input { padding: 3px 6px; color: #29443c; background: #fff; border: 1px solid #c8d2cd; border-radius: 5px; font: inherit; color-scheme: light; }
-.composer-date input:focus { outline: 2px solid rgb(77 129 115 / 25%); outline-offset: 1px; border-color: #5e8d80; }
-.composer-date input:disabled { color: #71807b; background: #eef0ed; }
-.composer-date > span { color: #89918e; }
 .composer-box { display: flex; align-items: flex-end; gap: 9px; padding: 8px 9px 8px 12px; background: #fff; border: 1px solid #c8d2cd; border-radius: 9px; box-shadow: 0 3px 12px rgb(27 57 49 / 6%); }
 .composer-box:focus-within { border-color: #5e8d80; box-shadow: 0 0 0 3px rgb(77 129 115 / 12%); }
 .composer textarea { flex: 1; min-height: 40px; max-height: 120px; resize: none; color: #213832; background: transparent; border: 0; font-size: 12px; line-height: 1.45; }

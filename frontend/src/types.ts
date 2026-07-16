@@ -120,7 +120,7 @@ export interface ResearchApi {
   listMessages(conversationId: string): Promise<Message[]>;
   listSources(): Promise<SourceVersion[]>;
   getDocumentState(conversationId: string): Promise<DocumentState | null>;
-  createTurn(conversationId: string, question: string, asOf: string): Promise<Turn>;
+  createTurn(conversationId: string, question: string): Promise<Turn>;
   subscribe(turnId: string, handlers: TurnHandlers): () => void;
   cancelTurn(turnId: string): Promise<void>;
   saveDocumentState(conversationId: string, state: DocumentState): Promise<void>;

@@ -114,16 +114,15 @@ test("asks a question, streams an answer, and highlights the cited PDF passage",
   await page.goto("/research/conversation-1");
   await expect(page.getByRole("heading", { name: "Authorities to deal" })).toBeVisible();
 
-  await page.getByLabel("Research date").fill("2026-07-01");
+  await expect(page.getByLabel("Research date")).toHaveCount(0);
   await page.getByLabel("Ask about customs law").fill("What is an authority to deal?");
   await page.getByRole("button", { name: "Send" }).click();
   await expect.poll(() => postedTurn).toEqual({
     question: "What is an authority to deal?",
-    as_of: "2026-07-01",
   });
 
   await expect(page.getByText("The Collector may grant an authority to deal.")).toBeVisible();
-  await expect(page.getByText("As at 1 July 2026")).toBeVisible();
+  await expect(page.getByText(/^As at /)).toHaveCount(0);
   const citationChip = page.getByRole("button", { name: /Customs Act 1901 s 71AAAI/ });
   await expect(citationChip).toBeVisible();
   await citationChip.click();

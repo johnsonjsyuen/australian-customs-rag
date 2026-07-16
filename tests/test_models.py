@@ -3,7 +3,13 @@ from pathlib import Path
 
 import pytest
 
-from customs_rag.models import AnswerCitation, EnrichedCitation, ProvisionRecord, SearchHit
+from customs_rag.models import (
+    AnswerCitation,
+    EnrichedCitation,
+    PromptContext,
+    ProvisionRecord,
+    SearchHit,
+)
 from customs_rag.settings import Settings
 
 
@@ -175,3 +181,17 @@ def test_search_hit_rejects_non_finite_score() -> None:
 
     with pytest.raises(ValueError, match="score"):
         SearchHit(record=record, score=float("nan"))
+
+
+def test_prompt_context_requires_a_research_date() -> None:
+    with pytest.raises(ValueError, match="research_date"):
+        PromptContext(rendered_context="legislation")
+
+
+def test_prompt_context_preserves_the_exact_research_date() -> None:
+    context = PromptContext(
+        rendered_context="legislation",
+        research_date=date(2026, 7, 1),
+    )
+
+    assert context.research_date == date(2026, 7, 1)

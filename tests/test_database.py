@@ -10,7 +10,13 @@ from pathlib import Path
 
 import pytest
 
-from customs_rag.database import ConflictError, Database, NotFoundError
+from customs_rag.database import (
+    LATEST_DATABASE_SCHEMA_VERSION,
+    ConflictError,
+    Database,
+    DatabaseError,
+    NotFoundError,
+)
 from customs_rag.models import EnrichedCitation
 
 
@@ -43,12 +49,81 @@ def database(tmp_path: Path):
         instance.close()
 
 
+def create_v1_database(path: Path) -> tuple[str, str]:
+    conversation_id = "legacy-conversation"
+    turn_id = "legacy-turn"
+    timestamp = "2026-06-30T00:00:00+00:00"
+    connection = sqlite3.connect(path)
+    connection.executescript(
+        """
+        CREATE TABLE schema_migrations (
+            version INTEGER PRIMARY KEY,
+            applied_at TEXT NOT NULL
+        );
+        CREATE TABLE conversations (
+            id TEXT PRIMARY KEY,
+            title TEXT NOT NULL CHECK(length(trim(title)) > 0),
+            codex_session_id TEXT,
+            status TEXT NOT NULL DEFAULT 'idle'
+                CHECK(status IN ('idle', 'running', 'failed')),
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE TABLE turns (
+            id TEXT PRIMARY KEY,
+            conversation_id TEXT NOT NULL
+                REFERENCES conversations(id) ON DELETE CASCADE,
+            state TEXT NOT NULL
+                CHECK(state IN ('running', 'completed', 'failed', 'cancelled')),
+            child_pid INTEGER CHECK(child_pid IS NULL OR child_pid > 0),
+            error TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE UNIQUE INDEX one_running_turn_per_conversation
+        ON turns(conversation_id) WHERE state = 'running';
+        CREATE TABLE messages (
+            id TEXT PRIMARY KEY,
+            conversation_id TEXT NOT NULL
+                REFERENCES conversations(id) ON DELETE CASCADE,
+            turn_id TEXT REFERENCES turns(id) ON DELETE CASCADE,
+            role TEXT NOT NULL CHECK(role IN ('user', 'assistant')),
+            content TEXT NOT NULL,
+            structured_payload TEXT,
+            failed INTEGER NOT NULL DEFAULT 0 CHECK(failed IN (0, 1)),
+            created_at TEXT NOT NULL
+        );
+        """
+    )
+    connection.execute(
+        "INSERT INTO schema_migrations(version, applied_at) VALUES(1, ?)",
+        (timestamp,),
+    )
+    connection.execute(
+        """
+        INSERT INTO conversations(id, title, status, created_at, updated_at)
+        VALUES(?, 'Legacy', 'idle', ?, ?)
+        """,
+        (conversation_id, timestamp, timestamp),
+    )
+    connection.execute(
+        """
+        INSERT INTO turns(id, conversation_id, state, created_at, updated_at)
+        VALUES(?, ?, 'completed', ?, ?)
+        """,
+        (turn_id, conversation_id, timestamp, timestamp),
+    )
+    connection.commit()
+    connection.close()
+    return conversation_id, turn_id
+
+
 def test_migration_is_idempotent_and_enables_wal_and_foreign_keys(
     database: Database,
 ) -> None:
     database.migrate()
 
-    assert database.schema_version == 1
+    assert database.schema_version == LATEST_DATABASE_SCHEMA_VERSION == 2
     assert database.pragma("foreign_keys") == 1
     assert str(database.pragma("journal_mode")).casefold() == "wal"
 
@@ -88,10 +163,66 @@ def test_concurrent_migrations_serialize_version_check_and_schema(tmp_path: Path
         thread.start()
     for thread in threads:
         thread.join(timeout=10)
+    versions = [instance.schema_version for instance in databases]
     for instance in databases:
         instance.close()
 
     assert errors == []
+    assert versions == [2, 2]
+
+
+def test_v1_database_migrates_legacy_turn_to_nullable_research_date(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "legacy.db"
+    conversation_id, turn_id = create_v1_database(path)
+
+    first = Database(path)
+    first.migrate()
+
+    assert first.schema_version == LATEST_DATABASE_SCHEMA_VERSION == 2
+    assert first.get_turn(turn_id).as_of is None
+    assert first.get_conversation(conversation_id).last_as_of is None
+
+    turn = first.start_turn(conversation_id, "What rate applies?", date(2026, 7, 1))
+    first.close()
+
+    second = Database(path)
+    second.migrate()
+
+    assert second.get_turn(turn.id).as_of == date(2026, 7, 1)
+    assert second.get_conversation(conversation_id).last_turn_id == turn.id
+    assert second.get_conversation(conversation_id).last_as_of == date(2026, 7, 1)
+    second.close()
+
+
+def test_migration_rejects_a_newer_database_schema(tmp_path: Path) -> None:
+    path = tmp_path / "future.db"
+    connection = sqlite3.connect(path)
+    connection.execute(
+        "CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)"
+    )
+    connection.execute(
+        "INSERT INTO schema_migrations(version, applied_at) VALUES(3, ?)",
+        ("2026-07-01T00:00:00+00:00",),
+    )
+    connection.commit()
+    connection.close()
+
+    database = Database(path)
+    with pytest.raises(DatabaseError, match="schema 3 is newer than supported"):
+        database.migrate()
+    database.close()
+
+
+def test_start_turn_requires_a_non_null_research_date(database: Database) -> None:
+    missing_date = database.create_conversation("Missing date")
+    null_date = database.create_conversation("Null date")
+
+    with pytest.raises(TypeError):
+        database.start_turn(missing_date.id, "Question")  # type: ignore[call-arg]
+    with pytest.raises(ValueError, match="as_of"):
+        database.start_turn(null_date.id, "Question", None)  # type: ignore[arg-type]
 
 
 def test_commit_failure_rolls_back_and_leaves_connection_usable(
@@ -175,10 +306,10 @@ def test_conversations_list_rename_and_missing_errors(database: Database) -> Non
 
 def test_only_one_turn_can_run_per_conversation(database: Database) -> None:
     conversation = database.create_conversation("Authority")
-    turn = database.start_turn(conversation.id, "What is the authority?")
+    turn = database.start_turn(conversation.id, "What is the authority?", date(2026, 7, 1))
 
     with pytest.raises(ConflictError, match="active turn"):
-        database.start_turn(conversation.id, "A second question")
+        database.start_turn(conversation.id, "A second question", date(2026, 7, 1))
 
     assert database.get_turn(turn.id).state == "running"
     assert [message.content for message in database.list_messages(conversation.id)] == [
@@ -188,7 +319,7 @@ def test_only_one_turn_can_run_per_conversation(database: Database) -> None:
 
 def test_turn_events_are_monotonic_and_support_replay(database: Database) -> None:
     conversation = database.create_conversation("Events")
-    turn = database.start_turn(conversation.id, "Question")
+    turn = database.start_turn(conversation.id, "Question", date(2026, 7, 1))
 
     first = database.append_turn_event(turn.id, "status", {"message": "Searching"})
     second = database.append_turn_event(turn.id, "delta", {"text": "The Act"})
@@ -204,7 +335,7 @@ def test_turn_events_are_monotonic_and_support_replay(database: Database) -> Non
 
 def test_event_payload_rejects_non_finite_json_numbers(database: Database) -> None:
     conversation = database.create_conversation("Strict JSON")
-    turn = database.start_turn(conversation.id, "Question")
+    turn = database.start_turn(conversation.id, "Question", date(2026, 7, 1))
 
     with pytest.raises(ValueError, match="JSON serializable"):
         database.append_turn_event(turn.id, "status", {"progress": nan})
@@ -216,7 +347,9 @@ def test_complete_turn_atomically_persists_answer_citations_session_and_event(
     database: Database,
 ) -> None:
     conversation = database.create_conversation("Authority")
-    turn = database.start_turn(conversation.id, "What does section 71AAAI do?")
+    turn = database.start_turn(
+        conversation.id, "What does section 71AAAI do?", date(2026, 7, 1)
+    )
     database.append_turn_event(turn.id, "status", {"message": "Researching"})
     citations = [citation(), citation("C1901A00006:71aaa:v1:c1")]
 
@@ -246,7 +379,7 @@ def test_complete_turn_atomically_persists_answer_citations_session_and_event(
 
 def test_invalid_citation_rolls_back_completion(database: Database) -> None:
     conversation = database.create_conversation("Rollback")
-    turn = database.start_turn(conversation.id, "Question")
+    turn = database.start_turn(conversation.id, "Question", date(2026, 7, 1))
     invalid = {
         **citation().model_dump(mode="json"),
         "source_id": "",
@@ -262,7 +395,7 @@ def test_invalid_citation_rolls_back_completion(database: Database) -> None:
 
 def test_failed_turn_persists_partial_failed_message(database: Database) -> None:
     conversation = database.create_conversation("Failure")
-    turn = database.start_turn(conversation.id, "Question")
+    turn = database.start_turn(conversation.id, "Question", date(2026, 7, 1))
 
     message = database.fail_turn(
         turn.id,
@@ -280,10 +413,10 @@ def test_failed_turn_persists_partial_failed_message(database: Database) -> None
 
 def test_cancel_turn_releases_active_turn_constraint(database: Database) -> None:
     conversation = database.create_conversation("Cancel")
-    first = database.start_turn(conversation.id, "Question")
+    first = database.start_turn(conversation.id, "Question", date(2026, 7, 1))
 
     database.cancel_turn(first.id)
-    second = database.start_turn(conversation.id, "Try again")
+    second = database.start_turn(conversation.id, "Try again", date(2026, 7, 2))
 
     assert database.get_turn(first.id).state == "cancelled"
     assert database.get_turn(second.id).state == "running"
@@ -295,13 +428,15 @@ def test_restart_recovery_fails_orphaned_turn_and_allows_retry(tmp_path: Path) -
     first = Database(path)
     first.migrate()
     conversation = first.create_conversation("Restart")
-    orphan = first.start_turn(conversation.id, "Interrupted question")
+    orphan = first.start_turn(
+        conversation.id, "Interrupted question", date(2026, 7, 1)
+    )
     first.close()
 
     second = Database(path)
     second.migrate()
     recovered = second.recover_running_turns("server restarted")
-    retry = second.start_turn(conversation.id, "Retry")
+    retry = second.start_turn(conversation.id, "Retry", date(2026, 7, 2))
 
     assert recovered == 1
     assert second.get_turn(orphan.id).state == "failed"
@@ -315,7 +450,7 @@ def test_delete_conversation_cascades_messages_turns_events_and_state(
     database: Database,
 ) -> None:
     conversation = database.create_conversation("Delete")
-    turn = database.start_turn(conversation.id, "Question")
+    turn = database.start_turn(conversation.id, "Question", date(2026, 7, 1))
     database.append_turn_event(turn.id, "status", {"message": "Working"})
     database.save_document_state(conversation.id, "c2026c00161-v1", 3, 1.0, 0.43)
 

@@ -314,5 +314,6 @@ class StructuredAnswer(ContractModel):
 
 class PromptContext(ContractModel):
     rendered_context: str
+    research_date: date
     allowed_chunk_ids: set[str] = Field(default_factory=set)
     warnings: list[str] = Field(default_factory=list)

@@ -4,6 +4,7 @@ import asyncio
 import json
 from collections.abc import AsyncIterator
 from dataclasses import replace
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -187,6 +188,7 @@ def prompt_context() -> PromptContext:
             "The Collector may grant an authority to deal.\n"
             f"[/LEGISLATION {CHUNK_ID}]"
         ),
+        research_date=date(2026, 7, 1),
         allowed_chunk_ids={CHUNK_ID},
         warnings=["This is legal information, not legal advice."],
     )
@@ -284,6 +286,23 @@ async def test_initial_turn_streams_events_and_returns_valid_structured_answer(
     assert answer["citations"][0]["chunk_id"] == CHUNK_ID
     assert answer["warnings"] == prompt_context.warnings
     assert runner.active_count == 0
+
+
+@pytest.mark.asyncio
+async def test_prompt_marks_the_exact_research_date_as_authoritative_outside_question(
+    settings: Settings, prompt_context: PromptContext
+) -> None:
+    process = FakeProcess(events=codex_events(answer=answer_payload(), include_delta=False))
+    factory = FakeProcessFactory(process)
+    runner = CodexRunner(settings, process_factory=factory)
+
+    await collect(runner.run("What applied on 2024-01-01?", prompt_context, None))
+
+    prompt = factory.calls[0][0][-1]
+    assert "<question>\nWhat applied on 2024-01-01?\n</question>" in prompt
+    assert "<research_date>2026-07-01</research_date>" in prompt
+    assert prompt.index("</question>") < prompt.index("<research_date>")
+    assert "research date is authoritative" in prompt.casefold()
 
 
 @pytest.mark.asyncio
@@ -474,6 +493,7 @@ async def test_citation_quote_cannot_leak_from_a_later_legislation_block(
             f"{quote}.\n"
             f"[/LEGISLATION {SECOND_CHUNK_ID}]"
         ),
+        research_date=date(2026, 7, 1),
         allowed_chunk_ids={CHUNK_ID, SECOND_CHUNK_ID},
         warnings=[],
     )

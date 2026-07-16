@@ -9,6 +9,7 @@ import warnings
 from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import AbstractContextManager, asynccontextmanager, nullcontext
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 from typing import Annotated, Protocol, cast
 
@@ -25,6 +26,7 @@ from customs_rag.codex_runner import (
     RunnerEvent,
 )
 from customs_rag.database import (
+    LATEST_DATABASE_SCHEMA_VERSION,
     ConflictError,
     ConversationRow,
     Database,
@@ -63,6 +65,7 @@ class _ConversationBody(_RequestModel):
 
 class _TurnBody(_RequestModel):
     question: NonEmptyText
+    as_of: date
 
 
 class _DocumentStateBody(_RequestModel):
@@ -227,15 +230,21 @@ class TurnSupervisor:
     async def _run_turn(self, turn_id: str, question: str) -> None:
         partial_text: list[str] = []
         try:
-            conversation = self.database.get_conversation(
-                self.database.get_turn(turn_id).conversation_id
+            turn = self.database.get_turn(turn_id)
+            if turn.as_of is None:
+                raise ValueError(f"turn {turn_id} has no persisted research date")
+            conversation = self.database.get_conversation(turn.conversation_id)
+            response = await asyncio.to_thread(
+                self.retrieval.search,
+                question,
+                as_of=turn.as_of,
             )
-            response = await asyncio.to_thread(self.retrieval.search, question)
             await self._append(
                 turn_id,
                 "retrieval",
                 {
                     "query": response.query,
+                    "as_of": turn.as_of.isoformat(),
                     "hits": [_hit_summary(hit) for hit in response.hits],
                 },
             )
@@ -243,7 +252,10 @@ class TurnSupervisor:
             for warning in response.warnings:
                 emitted_warnings.add(warning)
                 await self._append(turn_id, "warning", {"message": warning})
-            context = self.retrieval.build_context(response)
+            context = self.retrieval.build_context(
+                response,
+                research_date=turn.as_of,
+            )
             completion: RunnerEvent | None = None
             try:
                 async for event in self.runner.run(
@@ -269,7 +281,12 @@ class TurnSupervisor:
                     runtime.run_id = None
             if completion is None:
                 raise RuntimeError("Codex runner completed without a final answer")
-            await self._commit_completion(turn_id, completion, emitted_warnings=emitted_warnings)
+            await self._commit_completion(
+                turn_id,
+                completion,
+                emitted_warnings=emitted_warnings,
+                research_date=turn.as_of,
+            )
         except asyncio.CancelledError:
             if _turn_is_running(self.database, turn_id):
                 self.database.cancel_turn(turn_id)
@@ -291,6 +308,7 @@ class TurnSupervisor:
         event: RunnerEvent,
         *,
         emitted_warnings: set[str],
+        research_date: date,
     ) -> None:
         raw_answer = event.payload.get("answer")
         if not isinstance(raw_answer, Mapping):
@@ -311,6 +329,7 @@ class TurnSupervisor:
         for citation in citations:
             await self._append(turn_id, "citation", citation.model_dump(mode="json"))
         structured_payload = answer.model_dump(mode="json")
+        structured_payload["research_date"] = research_date.isoformat()
         structured_payload["citations"] = [
             citation.model_dump(mode="json") for citation in citations
         ]
@@ -515,7 +534,7 @@ def _register_routes(
     async def health() -> JSONResponse:
         source_paths = [_safe_source_pdf(settings, source) for source in sources.values()]
         checks = {
-            "database": database.schema_version == 1,
+            "database": database.schema_version == LATEST_DATABASE_SCHEMA_VERSION,
             "manifest": settings.manifest_path.is_file(),
             "normalized_corpus": settings.normalized_path.is_file(),
             "pdf_alignment": settings.alignment_path.is_file(),
@@ -587,7 +606,7 @@ def _register_routes(
 
     @app.post("/api/conversations/{conversation_id}/turns", status_code=202)
     async def create_turn(conversation_id: str, body: _TurnBody) -> dict[str, object]:
-        turn = database.start_turn(conversation_id, body.question)
+        turn = database.start_turn(conversation_id, body.question, body.as_of)
         supervisor.start(turn.id, body.question)
         return _turn_payload(turn)
 
@@ -736,6 +755,7 @@ def _conversation_payload(row: ConversationRow) -> dict[str, object]:
         "created_at": row.created_at.isoformat(),
         "updated_at": row.updated_at.isoformat(),
         "last_turn_id": row.last_turn_id,
+        "last_as_of": row.last_as_of.isoformat() if row.last_as_of is not None else None,
     }
 
 
@@ -760,6 +780,7 @@ def _turn_payload(row: TurnRow) -> dict[str, object]:
         "state": row.state,
         "child_pid": row.child_pid,
         "error": row.error,
+        "as_of": row.as_of.isoformat() if row.as_of is not None else None,
         "created_at": row.created_at.isoformat(),
         "updated_at": row.updated_at.isoformat(),
     }

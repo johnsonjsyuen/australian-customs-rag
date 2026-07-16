@@ -29,16 +29,20 @@ from customs_rag.repository import CorpusRepository
 from customs_rag.service import RetrievalService
 from customs_rag.settings import Settings
 
+RESEARCH_DATE = date(2026, 7, 1)
+RESEARCH_DATE_TEXT = RESEARCH_DATE.isoformat()
+
 
 class FakeStore:
     def __init__(self, chunk_id: str) -> None:
         self.chunk_id = chunk_id
+        self.search_calls: list[tuple[str, SearchFilters, int]] = []
 
     def build(self, records: object, metadata: object) -> None:
         del records, metadata
 
     def search(self, query: str, filters: SearchFilters, limit: int) -> list[RankedChunk]:
-        del query, filters, limit
+        self.search_calls.append((query, filters, limit))
         return [RankedChunk(self.chunk_id, 0.95)]
 
 
@@ -53,6 +57,8 @@ class RejectingOwnerStore(FakeStore):
 class FakeRunner:
     def __init__(self, *, citation_quote: str = "may grant an authority") -> None:
         self.sessions: list[str | None] = []
+        self.questions: list[str] = []
+        self.contexts: list[PromptContext] = []
         self.cancelled: list[str] = []
         self.citation_quote = citation_quote
 
@@ -62,7 +68,8 @@ class FakeRunner:
         context: PromptContext,
         session_id: str | None,
     ) -> AsyncIterator[RunnerEvent]:
-        del question
+        self.questions.append(question)
+        self.contexts.append(context)
         self.sessions.append(session_id)
         chunk_id = next(iter(context.allowed_chunk_ids))
         yield RunnerEvent(
@@ -271,12 +278,15 @@ def test_conversation_turn_stream_replay_and_persistence(
     client: TestClient, harness: Harness
 ) -> None:
     conversation = client.post("/api/conversations", json={"title": "Valuation"}).json()
+    question = "When may an authority be granted if the date is 2024-01-01?"
     turn_response = client.post(
         f"/api/conversations/{conversation['id']}/turns",
-        json={"question": "When may an authority be granted?"},
+        json={"question": question, "as_of": RESEARCH_DATE_TEXT},
     )
     assert turn_response.status_code == 202
     turn = turn_response.json()
+    assert turn["as_of"] == RESEARCH_DATE_TEXT
+    assert harness.database.get_turn(turn["id"]).as_of == RESEARCH_DATE
 
     events = _read_sse(client, f"/api/turns/{turn['id']}/events")
 
@@ -287,6 +297,8 @@ def test_conversation_turn_stream_replay_and_persistence(
         "citation",
         "complete",
     ]
+    retrieval_event = json.loads(events[0]["data"])
+    assert retrieval_event["as_of"] == RESEARCH_DATE_TEXT
     assert events[-1]["id"] == "5"
     replay = _read_sse(
         client,
@@ -299,8 +311,31 @@ def test_conversation_turn_stream_replay_and_persistence(
     assert [message["role"] for message in messages] == ["user", "assistant"]
     assert messages[1]["content"] == "The Collector may grant an authority."
     assert messages[1]["citations"][0]["pdf_page_start"] == 2
+    assert messages[1]["structured_payload"]["research_date"] == RESEARCH_DATE_TEXT
     loaded = harness.database.get_conversation(conversation["id"])
     assert loaded.codex_session_id == "codex-session-1"
+    assert loaded.last_as_of == RESEARCH_DATE
+    assert client.get(f"/api/conversations/{conversation['id']}").json()[
+        "last_as_of"
+    ] == RESEARCH_DATE_TEXT
+    store = harness.retrieval.store
+    assert isinstance(store, FakeStore)
+    assert store.search_calls[0][0] == question
+    assert store.search_calls[0][1].as_of == RESEARCH_DATE
+    assert harness.runner.questions == [question]
+    assert harness.runner.contexts[0].research_date == RESEARCH_DATE
+
+
+def test_turn_request_requires_a_structured_research_date(client: TestClient) -> None:
+    conversation = client.post("/api/conversations", json={"title": "Date required"}).json()
+
+    response = client.post(
+        f"/api/conversations/{conversation['id']}/turns",
+        json={"question": "What applies?"},
+    )
+
+    assert response.status_code == 422
+    assert "as_of" in response.json()["detail"]
 
 
 def test_answer_quote_refines_a_stale_chunk_alignment_to_the_actual_pdf_page(
@@ -333,7 +368,10 @@ def test_answer_quote_refines_a_stale_chunk_alignment_to_the_actual_pdf_page(
         ).json()
         turn = client.post(
             f"/api/conversations/{conversation['id']}/turns",
-            json={"question": "When may an authority be granted?"},
+            json={
+                "question": "When may an authority be granted?",
+                "as_of": RESEARCH_DATE_TEXT,
+            },
         ).json()
         _read_sse(client, f"/api/turns/{turn['id']}/events")
         messages = client.get(
@@ -381,7 +419,10 @@ def test_unmatched_answer_quote_falls_back_without_reusing_the_sidecar_quote(
         ).json()
         turn = client.post(
             f"/api/conversations/{conversation['id']}/turns",
-            json={"question": "When may an authority be granted?"},
+            json={
+                "question": "When may an authority be granted?",
+                "as_of": RESEARCH_DATE_TEXT,
+            },
         ).json()
         _read_sse(client, f"/api/turns/{turn['id']}/events")
         messages = client.get(
@@ -411,7 +452,10 @@ def test_answer_quote_absent_from_cited_chunk_fails_the_turn(
         ).json()
         turn = client.post(
             f"/api/conversations/{conversation['id']}/turns",
-            json={"question": "When may an authority be granted?"},
+            json={
+                "question": "When may an authority be granted?",
+                "as_of": RESEARCH_DATE_TEXT,
+            },
         ).json()
         events = _read_sse(client, f"/api/turns/{turn['id']}/events")
 
@@ -423,7 +467,9 @@ def test_startup_recovers_turns_only_after_index_owner_is_acquired(
     harness: Harness,
 ) -> None:
     conversation = harness.database.create_conversation("Restart recovery")
-    turn = harness.database.start_turn(conversation.id, "Interrupted question")
+    turn = harness.database.start_turn(
+        conversation.id, "Interrupted question", RESEARCH_DATE
+    )
     app = create_app(
         harness.settings,
         database=harness.database,
@@ -440,7 +486,7 @@ def test_losing_server_owner_claim_does_not_recover_live_turns(
     harness: Harness,
 ) -> None:
     conversation = harness.database.create_conversation("Live server")
-    turn = harness.database.start_turn(conversation.id, "Still running")
+    turn = harness.database.start_turn(conversation.id, "Still running", RESEARCH_DATE)
     retrieval = RetrievalService(
         harness.repository,
         RejectingOwnerStore(harness.chunk_id),
@@ -459,6 +505,36 @@ def test_losing_server_owner_claim_does_not_recover_live_turns(
         pass
 
     assert harness.database.get_turn(turn.id).state == "running"
+
+
+@pytest.mark.asyncio
+async def test_supervisor_fails_a_started_legacy_turn_without_a_research_date(
+    harness: Harness,
+) -> None:
+    conversation = harness.database.create_conversation("Legacy turn")
+    turn = harness.database.start_turn(conversation.id, "Question", RESEARCH_DATE)
+    harness.database._connection.execute(
+        "UPDATE turns SET as_of_date = NULL WHERE id = ?",
+        (turn.id,),
+    )
+    supervisor = TurnSupervisor(
+        harness.database,
+        harness.retrieval,
+        harness.runner,
+    )
+
+    supervisor.start(turn.id, "Question")
+    task = supervisor._active[turn.id].task
+    await task
+
+    failed = harness.database.get_turn(turn.id)
+    assert failed.state == "failed"
+    assert failed.error is not None
+    assert "persisted research date" in failed.error
+    store = harness.retrieval.store
+    assert isinstance(store, FakeStore)
+    assert store.search_calls == []
+    assert harness.runner.contexts == []
 
 
 def test_conversation_crud_document_state_chunks_and_sources(
@@ -551,10 +627,10 @@ def test_problem_json_is_consistent_for_validation_not_found_and_conflict(
     assert set(missing.json()) == set(invalid.json())
 
     conversation = client.post("/api/conversations", json={"title": "One"}).json()
-    turn = harness.database.start_turn(conversation["id"], "First")
+    turn = harness.database.start_turn(conversation["id"], "First", RESEARCH_DATE)
     conflict = client.post(
         f"/api/conversations/{conversation['id']}/turns",
-        json={"question": "Second"},
+        json={"question": "Second", "as_of": RESEARCH_DATE_TEXT},
     )
     assert conflict.status_code == 409
     assert conflict.json()["status"] == 409
@@ -573,7 +649,7 @@ def test_explicit_cancellation_is_immediate_and_persisted(harness: Harness) -> N
         conversation = client.post("/api/conversations", json={"title": "Cancel"}).json()
         turn = client.post(
             f"/api/conversations/{conversation['id']}/turns",
-            json={"question": "Long question"},
+            json={"question": "Long question", "as_of": RESEARCH_DATE_TEXT},
         ).json()
         response = client.delete(f"/api/turns/{turn['id']}")
         assert response.status_code == 204
@@ -613,7 +689,7 @@ async def test_cancellation_after_runner_completion_stops_blocked_enrichment(
 
     monkeypatch.setattr(supervisor, "_enrich_citations", blocking_enrichment)
     conversation = harness.database.create_conversation("Cancel enrichment")
-    turn = harness.database.start_turn(conversation.id, "Question")
+    turn = harness.database.start_turn(conversation.id, "Question", RESEARCH_DATE)
     supervisor.start(turn.id, "Question")
     runtime_task = supervisor._active[turn.id].task
 
@@ -654,7 +730,7 @@ def test_runner_failure_persists_partial_text_and_terminal_error(
         conversation = client.post("/api/conversations", json={"title": "Failure"}).json()
         turn = client.post(
             f"/api/conversations/{conversation['id']}/turns",
-            json={"question": "Question"},
+            json={"question": "Question", "as_of": RESEARCH_DATE_TEXT},
         ).json()
         events = _read_sse(client, f"/api/turns/{turn['id']}/events")
         messages = client.get(f"/api/conversations/{conversation['id']}/messages").json()
@@ -671,7 +747,7 @@ def test_sse_rejects_invalid_last_event_id_with_problem_json(
     conversation = client.post("/api/conversations", json={"title": "Replay"}).json()
     turn = client.post(
         f"/api/conversations/{conversation['id']}/turns",
-        json={"question": "Question"},
+        json={"question": "Question", "as_of": RESEARCH_DATE_TEXT},
     ).json()
 
     response = client.get(
@@ -721,7 +797,7 @@ async def test_disconnect_grace_cancels_after_30_seconds_and_reconnect_disarms(
         schedule=clock.call_later,
     )
     conversation = harness.database.create_conversation("Grace")
-    first = harness.database.start_turn(conversation.id, "Question")
+    first = harness.database.start_turn(conversation.id, "Question", RESEARCH_DATE)
     supervisor.start(first.id, "Question")
     await runner.started.wait()
 
@@ -751,7 +827,7 @@ async def test_event_stream_emits_heartbeat_comments(harness: Harness) -> None:
         heartbeat_seconds=0.001,
     )
     conversation = harness.database.create_conversation("Heartbeat")
-    turn = harness.database.start_turn(conversation.id, "Question")
+    turn = harness.database.start_turn(conversation.id, "Question", RESEARCH_DATE)
     stream = supervisor.stream_events(turn.id, after=0)
 
     heartbeat = await anext(stream)
@@ -772,7 +848,7 @@ async def test_terminal_event_committed_between_replay_and_state_read_is_not_los
         harness.runner,
     )
     conversation = harness.database.create_conversation("Terminal race")
-    turn = harness.database.start_turn(conversation.id, "Question")
+    turn = harness.database.start_turn(conversation.id, "Question", RESEARCH_DATE)
     original_get_turn = harness.database.get_turn
     calls = 0
 
@@ -801,7 +877,7 @@ async def test_heartbeat_does_not_hold_notification_lock_while_yielded(
         heartbeat_seconds=0.001,
     )
     conversation = harness.database.create_conversation("Heartbeat lock")
-    turn = harness.database.start_turn(conversation.id, "Question")
+    turn = harness.database.start_turn(conversation.id, "Question", RESEARCH_DATE)
     stream = supervisor.stream_events(turn.id)
 
     assert await anext(stream) == ": heartbeat\n\n"

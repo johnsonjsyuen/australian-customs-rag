@@ -226,9 +226,15 @@ class RetrievalService:
             for record in records
         ]
 
-    def build_context(self, response: SearchResponse) -> PromptContext:
+    def build_context(
+        self,
+        response: SearchResponse,
+        *,
+        research_date: date | None = None,
+    ) -> PromptContext:
         """Render complete ranked records without crossing the configured cap."""
 
+        resolved_research_date = research_date or self._today()
         rendered_hits = [
             (hit, _render_hit(hit), _is_mandatory_tariff_amendment(hit))
             for hit in response.hits
@@ -260,6 +266,7 @@ class RetrievalService:
             allowed_chunk_ids.add(hit.record.chunk_id)
         return PromptContext(
             rendered_context="\n\n".join(blocks),
+            research_date=resolved_research_date,
             allowed_chunk_ids=allowed_chunk_ids,
             warnings=response.warnings,
         )

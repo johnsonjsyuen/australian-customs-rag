@@ -444,6 +444,34 @@ def test_search_does_not_hide_store_staleness() -> None:
         service.search("goods")
 
 
+def test_build_context_uses_the_injected_clock_when_date_is_omitted() -> None:
+    fixed_today = date(2026, 7, 17)
+    service = RetrievalService(
+        CorpusRepository([], []),
+        FakeStore([]),
+        today=lambda: fixed_today,
+    )
+
+    context = service.build_context(SearchResponse(query="goods"))
+
+    assert context.research_date == fixed_today
+
+
+def test_build_context_preserves_an_explicit_research_date() -> None:
+    service = RetrievalService(
+        CorpusRepository([], []),
+        FakeStore([]),
+        today=lambda: date(1999, 1, 1),
+    )
+
+    context = service.build_context(
+        SearchResponse(query="What applied in 2024?"),
+        research_date=date(2026, 7, 1),
+    )
+
+    assert context.research_date == date(2026, 7, 1)
+
+
 def test_build_context_keeps_whole_ranked_records_within_the_cap() -> None:
     first = make_record(source_text="first complete legislative record")
     second = make_record(

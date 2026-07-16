@@ -8,7 +8,7 @@ import threading
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from math import isfinite
 from pathlib import Path
 from typing import Literal, cast
@@ -22,6 +22,7 @@ ConversationStatus = Literal["idle", "running", "failed"]
 MessageRole = Literal["user", "assistant"]
 TurnState = Literal["running", "completed", "failed", "cancelled"]
 CitationInput = EnrichedCitation | Mapping[str, object]
+LATEST_DATABASE_SCHEMA_VERSION = 2
 
 
 class DatabaseError(RuntimeError):
@@ -45,6 +46,7 @@ class ConversationRow:
     created_at: datetime
     updated_at: datetime
     last_turn_id: str | None
+    last_as_of: date | None
 
 
 @dataclass(frozen=True)
@@ -67,6 +69,7 @@ class TurnRow:
     state: TurnState
     child_pid: int | None
     error: str | None
+    as_of: date | None
     created_at: datetime
     updated_at: datetime
 
@@ -106,7 +109,7 @@ class Database:
             self._connection.close()
 
     def migrate(self) -> None:
-        """Apply schema version 1 exactly once and enable safety pragmas."""
+        """Apply ordered schema migrations transactionally and enable safety pragmas."""
 
         with self._lock:
             self._connection.execute("PRAGMA foreign_keys = ON")
@@ -120,7 +123,7 @@ class Database:
                 """
             )
 
-        statements = (
+        v1_statements = (
             """
             CREATE TABLE conversations (
                 id TEXT PRIMARY KEY,
@@ -194,21 +197,24 @@ class Database:
             )
             """,
         )
+        migrations = {
+            1: v1_statements,
+            2: ("ALTER TABLE turns ADD COLUMN as_of_date TEXT",),
+        }
         with self._transaction(immediate=True):
             row = self._connection.execute(
                 "SELECT COALESCE(MAX(version), 0) AS version FROM schema_migrations"
             ).fetchone()
             current = int(row["version"] if row is not None else 0)
-            if current > 1:
+            if current > LATEST_DATABASE_SCHEMA_VERSION:
                 raise DatabaseError(f"database schema {current} is newer than supported")
-            if current == 1:
-                return
-            for statement in statements:
-                self._connection.execute(statement)
-            self._connection.execute(
-                "INSERT INTO schema_migrations(version, applied_at) VALUES(1, ?)",
-                (_now_text(),),
-            )
+            for version in range(current + 1, LATEST_DATABASE_SCHEMA_VERSION + 1):
+                for statement in migrations[version]:
+                    self._connection.execute(statement)
+                self._connection.execute(
+                    "INSERT INTO schema_migrations(version, applied_at) VALUES(?, ?)",
+                    (version, _now_text()),
+                )
 
     @property
     def schema_version(self) -> int:
@@ -292,8 +298,10 @@ class Database:
                 raise NotFoundError(f"conversation not found: {conversation_id}")
         return self.get_conversation(conversation_id)
 
-    def start_turn(self, conversation_id: str, question: str) -> TurnRow:
+    def start_turn(self, conversation_id: str, question: str, as_of: date) -> TurnRow:
         normalized_question = _nonempty(question, "question")
+        if not isinstance(as_of, date) or isinstance(as_of, datetime):
+            raise ValueError("as_of must be a date")
         turn_id = str(uuid4())
         now = _now_text()
         try:
@@ -302,10 +310,10 @@ class Database:
                 self._connection.execute(
                     """
                     INSERT INTO turns(
-                        id, conversation_id, state, created_at, updated_at
-                    ) VALUES(?, ?, 'running', ?, ?)
+                        id, conversation_id, state, as_of_date, created_at, updated_at
+                    ) VALUES(?, ?, 'running', ?, ?, ?)
                     """,
-                    (turn_id, conversation_id, now, now),
+                    (turn_id, conversation_id, as_of.isoformat(), now, now),
                 )
                 self._connection.execute(
                     """
@@ -703,7 +711,10 @@ _CONVERSATION_SELECT = """
 SELECT c.*,
        (SELECT t.id FROM turns AS t
         WHERE t.conversation_id = c.id
-        ORDER BY t.created_at DESC, t.rowid DESC LIMIT 1) AS last_turn_id
+        ORDER BY t.created_at DESC, t.rowid DESC LIMIT 1) AS last_turn_id,
+       (SELECT t.as_of_date FROM turns AS t
+        WHERE t.conversation_id = c.id
+        ORDER BY t.created_at DESC, t.rowid DESC LIMIT 1) AS last_as_of
 FROM conversations AS c
 """
 
@@ -719,6 +730,11 @@ def _conversation_from_row(row: sqlite3.Row) -> ConversationRow:
         created_at=_parse_datetime(str(row["created_at"])),
         updated_at=_parse_datetime(str(row["updated_at"])),
         last_turn_id=(str(row["last_turn_id"]) if row["last_turn_id"] is not None else None),
+        last_as_of=(
+            date.fromisoformat(str(row["last_as_of"]))
+            if row["last_as_of"] is not None
+            else None
+        ),
     )
 
 
@@ -729,6 +745,11 @@ def _turn_from_row(row: sqlite3.Row) -> TurnRow:
         state=cast(TurnState, str(row["state"])),
         child_pid=int(row["child_pid"]) if row["child_pid"] is not None else None,
         error=str(row["error"]) if row["error"] is not None else None,
+        as_of=(
+            date.fromisoformat(str(row["as_of_date"]))
+            if row["as_of_date"] is not None
+            else None
+        ),
         created_at=_parse_datetime(str(row["created_at"])),
         updated_at=_parse_datetime(str(row["updated_at"])),
     )

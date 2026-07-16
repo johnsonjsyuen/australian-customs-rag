@@ -277,7 +277,7 @@ class CodexRunner:
 
         answer = _validate_answer(final_message, context)
         answer = answer.model_copy(
-            update={"warnings": list(dict.fromkeys([*context.warnings, *answer.warnings]))}
+            update={"warnings": list(context.warnings)}
         )
         yield RunnerEvent(
             type="complete",
@@ -301,7 +301,7 @@ async def _create_process(argv: list[str], cwd: Path) -> _AsyncProcess:
 
 
 def _build_prompt(question: str, context: PromptContext) -> str:
-    warnings = "\n".join(f"- {warning}" for warning in context.warnings) or "- None"
+    warnings = json.dumps(context.warnings, ensure_ascii=False)
     allowed_ids = (
         "\n".join(f"- {chunk_id}" for chunk_id in sorted(context.allowed_chunk_ids)) or "- None"
     )
@@ -312,8 +312,9 @@ def _build_prompt(question: str, context: PromptContext) -> str:
         "files, tools, or legal advice. If the supplied sources cannot answer the "
         "question, set cannot_answer to true. Cite only an allowed chunk ID and include "
         "a short, distinctive, verbatim quote that supports the proposition and appears "
-        "wholly on a single authorised PDF page. Include every supplied warning in the "
-        "structured answer. The research date is authoritative; do not replace it with "
+        "wholly on a single authorised PDF page. The required_warnings field contains a "
+        "JSON array owned by the retrieval service. Return exactly that warning array and "
+        "do not add warnings. The research date is authoritative; do not replace it with "
         "a date mentioned in the question. Return only JSON matching the provided output "
         "schema.\n\n"
         "<question>\n"

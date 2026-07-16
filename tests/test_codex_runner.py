@@ -289,6 +289,42 @@ async def test_initial_turn_streams_events_and_returns_valid_structured_answer(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("required_warnings", "model_warnings"),
+    [
+        ([], ["None"]),
+        (["Read the commenced amendment with the compilation."], ["Invented warning"]),
+    ],
+    ids=["empty", "required-only"],
+)
+async def test_backend_required_warnings_are_exact_and_model_cannot_invent_them(
+    settings: Settings,
+    prompt_context: PromptContext,
+    required_warnings: list[str],
+    model_warnings: list[str],
+) -> None:
+    context = prompt_context.model_copy(update={"warnings": required_warnings})
+    process = FakeProcess(
+        events=codex_events(
+            answer=answer_payload(warnings=model_warnings),
+            include_delta=False,
+        )
+    )
+    factory = FakeProcessFactory(process)
+    runner = CodexRunner(settings, process_factory=factory)
+
+    events = await collect(runner.run("What applies?", context, None))
+
+    complete = next(event for event in events if event.type == "complete")
+    answer = complete.payload["answer"]
+    assert isinstance(answer, dict)
+    assert answer["warnings"] == required_warnings
+    prompt = factory.calls[0][0][-1]
+    assert f"<required_warnings>\n{json.dumps(required_warnings)}\n" in prompt
+    assert "Return exactly that warning array and do not add warnings" in prompt
+
+
+@pytest.mark.asyncio
 async def test_prompt_marks_the_exact_research_date_as_authoritative_outside_question(
     settings: Settings, prompt_context: PromptContext
 ) -> None:

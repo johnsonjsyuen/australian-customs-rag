@@ -37,8 +37,12 @@ packages = ["src/customs_rag"]
 
 [tool.pytest.ini_options]
 addopts = "-ra"
-pythonpath = ["src"]
+pythonpath = ["src", "."]
 testpaths = ["tests"]
+markers = [
+  "authenticated: requires an authenticated installed Codex CLI",
+  "integration: exercises the checked-in official legislation corpus",
+]
 
 [tool.ruff]
 line-length = 100

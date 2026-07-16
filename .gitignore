@@ -1,10 +1,31 @@
+# Isolated local work
 .worktrees/
 .superpowers/
+
+# Python environments, bytecode, and tool caches
 .venv/
 __pycache__/
+*.py[cod]
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+.coverage
+htmlcov/
+
+# Runtime-generated corpus, index, and conversation state
 .customs-rag/
 corpus/normalized
 corpus/.normalized-generations/
+
+# Frontend dependency, test, and development caches
+frontend/node_modules/
+frontend/.vite/
+frontend/coverage/
+frontend/playwright-report/
+frontend/test-results/
+
+# The production frontend/dist directory is intentionally committed.
+
+# OS/editor noise
+.DS_Store
+*.log

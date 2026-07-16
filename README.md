@@ -229,6 +229,17 @@ uv run python scripts/real_workflow.py \
   --as-of 2026-07-01
 ```
 
+To exercise the same real service through the browser UI, including a dated
+follow-up turn and citation navigation into the full authorised PDF, run:
+
+```bash
+CUSTOMS_RAG_LIVE_URL=http://127.0.0.1:8000 \
+  npm --prefix frontend run test:e2e -- --grep "real dated research turn"
+```
+
+The live browser test is opt-in because it uses the authenticated Codex CLI and
+the real corpus. The ordinary `test:e2e` command keeps it skipped.
+
 ## Troubleshooting
 
 ### Codex is missing or not authenticated

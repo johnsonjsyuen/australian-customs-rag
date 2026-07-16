@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 
-import { motionSafeScrollBehavior } from "../motion";
 import { matchPdfItemQuote } from "../pdfText";
 import type {
   DocumentState,
@@ -140,7 +139,7 @@ export function PdfReader({
     ) return;
     pendingNavigationScroll.current = false;
     const target = pageElements.current.get(page);
-    target?.scrollIntoView({ block: "start", behavior: motionSafeScrollBehavior() });
+    target?.scrollIntoView({ block: "start", behavior: "auto" });
   }, [loaded, page, sourceId, zoom]);
 
   useEffect(() => {

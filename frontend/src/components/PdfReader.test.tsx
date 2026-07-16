@@ -285,6 +285,19 @@ describe("complete authorised PDF reader", () => {
     expect(scrollIntoView).not.toHaveBeenCalled();
   });
 
+  it("jumps directly to cited pages instead of animating through the complete PDF", async () => {
+    const scrollIntoView = vi.mocked(HTMLElement.prototype.scrollIntoView);
+    scrollIntoView.mockClear();
+
+    render(<PdfReader citation={citation()} sources={[source]} loadDocument={async () => adapter()} />);
+    await screen.findByText("Page 2 of 3");
+
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith({
+      block: "start",
+      behavior: "auto",
+    }));
+  });
+
   it("does not animate PDF navigation when reduced motion is requested", async () => {
     const originalMatchMedia = window.matchMedia;
     window.matchMedia = vi.fn().mockImplementation((query: string) => ({

@@ -497,6 +497,7 @@ export function App({
           inert={compactLayout && compactPane !== "chat" ? true : undefined}
         >
           <ConversationPane
+            key={routeConversationId ?? "no-conversation"}
             conversations={conversations}
             selectedConversationId={routeConversationId}
             messages={messages}

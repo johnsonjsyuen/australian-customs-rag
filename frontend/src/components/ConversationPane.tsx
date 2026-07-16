@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
@@ -29,6 +29,9 @@ interface ConversationPaneProps {
 }
 
 export function ConversationPane(props: ConversationPaneProps) {
+  const selected = props.conversations.find(
+    (conversation) => conversation.id === props.selectedConversationId,
+  );
   const [creating, setCreating] = useState(false);
   const [createTitle, setCreateTitle] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -36,15 +39,14 @@ export function ConversationPane(props: ConversationPaneProps) {
   const [renameTitle, setRenameTitle] = useState("");
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [question, setQuestion] = useState("");
-  const [researchDate, setResearchDate] = useState(localCalendarDate);
-  const messageEnd = useRef<HTMLDivElement>(null);
-  const selected = props.conversations.find(
-    (conversation) => conversation.id === props.selectedConversationId,
+  const [researchDate, setResearchDate] = useState(
+    () => selected?.last_as_of ?? localCalendarDate(),
   );
+  const messageEnd = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     setResearchDate(selected?.last_as_of ?? localCalendarDate());
-  }, [selected?.id, selected?.last_as_of]);
+  }, [selected?.last_as_of]);
 
   useEffect(() => {
     if (props.active || props.streamedText) {
@@ -157,9 +159,10 @@ export function ConversationPane(props: ConversationPaneProps) {
                       setRenameTitle(selected.title);
                       setRenaming(true);
                       setConfirmingDelete(false);
+                      setMenuOpen(false);
                     }}
                   >Rename conversation</button>
-                  <button type="button" className="danger" onClick={() => { setConfirmingDelete(true); setRenaming(false); }}>
+                  <button type="button" className="danger" onClick={() => { setConfirmingDelete(true); setRenaming(false); setMenuOpen(false); }}>
                     Delete conversation
                   </button>
                 </div>

@@ -221,7 +221,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .mapping-warning p { margin: 0; }
 .reader-error { padding: 10px 16px; color: #782e28; background: #f8e5e2; border-bottom: 1px solid #dfaaa3; font-size: 11px; }
 
-.document-scroll { flex: 1; min-height: 0; overflow: auto; padding: 24px clamp(18px, 5vw, 65px) 60px; scroll-behavior: smooth; scrollbar-color: #9da7a2 #d8dcd8; }
+.document-scroll { flex: 1; min-height: 0; overflow: auto; padding: 24px clamp(18px, 5vw, 65px) 60px; scrollbar-color: #9da7a2 #d8dcd8; }
 .pdf-page { position: relative; width: fit-content; min-width: min(100%, 560px); margin: 0 auto 22px; scroll-margin-top: 18px; }
 .pdf-page-number { position: absolute; top: 8px; left: -31px; width: 22px; color: #77827e; font-size: 8px; text-align: right; }
 .pdf-page-surface { position: relative; min-width: min(100%, 560px); min-height: 720px; overflow: visible; background: #fff; box-shadow: 0 4px 16px rgb(25 42 37 / 16%), 0 0 0 1px rgb(68 79 75 / 10%); transform-origin: top center; }

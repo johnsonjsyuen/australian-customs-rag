@@ -261,6 +261,7 @@ describe("research conversation workspace", () => {
 
     await user.click(screen.getByRole("button", { name: "Conversation actions" }));
     await user.click(screen.getByRole("button", { name: "Rename conversation" }));
+    expect(screen.getByRole("button", { name: "Conversation actions" })).toHaveAttribute("aria-expanded", "false");
     const rename = screen.getByLabelText("New conversation title");
     await user.clear(rename);
     await user.type(rename, "Classification advice");
@@ -269,6 +270,8 @@ describe("research conversation workspace", () => {
 
     await user.click(screen.getByRole("button", { name: "Conversation actions" }));
     await user.click(screen.getByRole("button", { name: "Delete conversation" }));
+    expect(screen.getByRole("button", { name: "Conversation actions" })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("button", { name: "Delete conversation" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Confirm delete" }));
     expect(api.deleted).toEqual(["conversation-2"]);
   });

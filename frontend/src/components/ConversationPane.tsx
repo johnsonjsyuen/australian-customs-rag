@@ -294,6 +294,12 @@ function MessageCard({
   const warnings = Array.isArray(message.structured_payload?.warnings)
     ? message.structured_payload.warnings
     : [];
+  const blankContent = !message.content.trim();
+  const storedError = typeof message.structured_payload?.error === "string"
+    && message.structured_payload.error.trim()
+    ? message.structured_payload.error
+    : "The answer could not be completed.";
+  const showBlankResponse = message.role === "assistant" && !message.failed && blankContent;
   return (
     <article className={`message message-${message.role}${message.failed ? " message-failed" : ""}`}>
       <div className="message-avatar" aria-hidden="true">{message.role === "assistant" ? "R" : "Y"}</div>
@@ -302,7 +308,13 @@ function MessageCard({
         {message.role === "assistant" ? (
           <ResearchDateBadge value={message.structured_payload?.research_date} />
         ) : null}
-        {message.failed && !message.content ? <p>The answer could not be completed.</p> : <SafeMarkdown>{message.content}</SafeMarkdown>}
+        {message.failed && blankContent ? (
+          <p>{storedError}</p>
+        ) : showBlankResponse ? (
+          <p>No response — I couldn’t answer this.</p>
+        ) : (
+          <SafeMarkdown>{message.content}</SafeMarkdown>
+        )}
         {message.citations.length ? (
           <footer className="message-citations" aria-label="Answer citations">
             <span>Sources</span>

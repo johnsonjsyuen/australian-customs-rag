@@ -1,0 +1,271 @@
+"""Stable data contracts shared by ingestion, retrieval, and web adapters."""
+
+from __future__ import annotations
+
+import re
+from datetime import date, datetime
+from typing import Literal, Self
+
+from pydantic import BaseModel, Field, model_validator
+
+InstrumentKind = Literal["act", "regulation", "amending_act"]
+RecordKind = Literal["provision", "tariff_item", "definition", "endnote"]
+AmendmentStatus = Literal["incorporated", "unincorporated", "not_applicable"]
+
+
+class ProvisionRecord(BaseModel):
+    """One deterministic retrieval chunk from a legislative provision."""
+
+    chunk_id: str
+    title: str
+    title_id: str
+    register_id: str
+    compilation_number: str | None = None
+    compilation_date: date | None = None
+    effective_from: date
+    effective_to: date | None = None
+    volume: int = Field(ge=1)
+    contents: str | None = None
+    source_docx: str | None = None
+    source_pdf: str | None = None
+    source_url: str | None = None
+    instrument_kind: InstrumentKind = "act"
+    part: str | None = None
+    division: str | None = None
+    subdivision: str | None = None
+    schedule: str | None = None
+    chapter: str | None = None
+    provision: str
+    heading: str
+    parent_provision: str | None = None
+    record_kind: RecordKind = "provision"
+    defined_terms: list[str] = Field(default_factory=list)
+    operative: bool = True
+    amendment_status: AmendmentStatus = "not_applicable"
+    text: str
+    chunk_index: int = Field(default=1, ge=1)
+    chunk_count: int = Field(default=1, ge=1)
+
+    @model_validator(mode="after")
+    def validate_ranges(self) -> Self:
+        if self.effective_to is not None and self.effective_to < self.effective_from:
+            raise ValueError("effective_to must be on or after effective_from")
+        if self.chunk_index > self.chunk_count:
+            raise ValueError("chunk_index must not exceed chunk_count")
+        return self
+
+    def applies_on(self, as_of: date) -> bool:
+        """Return whether this compilation applies on an inclusive date."""
+
+        return self.effective_from <= as_of and (
+            self.effective_to is None or as_of <= self.effective_to
+        )
+
+    @classmethod
+    def from_text(
+        cls,
+        *,
+        title: str,
+        title_id: str,
+        register_id: str,
+        volume: int,
+        provision: str,
+        heading: str,
+        source_text: str,
+        effective_from: date,
+        effective_to: date | None = None,
+        compilation_number: str | None = None,
+        compilation_date: date | None = None,
+        contents: str | None = None,
+        source_docx: str | None = None,
+        source_pdf: str | None = None,
+        source_url: str | None = None,
+        instrument_kind: InstrumentKind = "act",
+        part: str | None = None,
+        division: str | None = None,
+        subdivision: str | None = None,
+        schedule: str | None = None,
+        chapter: str | None = None,
+        parent_provision: str | None = None,
+        record_kind: RecordKind = "provision",
+        defined_terms: list[str] | None = None,
+        operative: bool = True,
+        amendment_status: AmendmentStatus = "not_applicable",
+        chunk_index: int = 1,
+        chunk_count: int = 1,
+    ) -> Self:
+        provision_slug = re.sub(r"[^0-9a-z.]+", "-", provision.casefold()).strip("-")
+        if not provision_slug:
+            provision_slug = "document"
+        chunk_id = f"{title_id}:{provision_slug}:v{volume}:c{chunk_index}"
+        label = cls._provision_label(instrument_kind, record_kind)
+        prefix_parts = [f"{title} — {label} {provision}"]
+        if heading:
+            prefix_parts.append(heading)
+        hierarchy = [part, division, subdivision, schedule, chapter]
+        prefix_parts.extend(item for item in hierarchy if item)
+        prefix = " — ".join(prefix_parts)
+        text = f"{prefix}\n{source_text.strip()}" if source_text.strip() else prefix
+        return cls(
+            chunk_id=chunk_id,
+            title=title,
+            title_id=title_id,
+            register_id=register_id,
+            compilation_number=compilation_number,
+            compilation_date=compilation_date,
+            effective_from=effective_from,
+            effective_to=effective_to,
+            volume=volume,
+            contents=contents,
+            source_docx=source_docx,
+            source_pdf=source_pdf,
+            source_url=source_url,
+            instrument_kind=instrument_kind,
+            part=part,
+            division=division,
+            subdivision=subdivision,
+            schedule=schedule,
+            chapter=chapter,
+            provision=provision,
+            heading=heading,
+            parent_provision=parent_provision,
+            record_kind=record_kind,
+            defined_terms=list(defined_terms or []),
+            operative=operative,
+            amendment_status=amendment_status,
+            text=text,
+            chunk_index=chunk_index,
+            chunk_count=chunk_count,
+        )
+
+    @staticmethod
+    def _provision_label(instrument_kind: InstrumentKind, record_kind: RecordKind) -> str:
+        if record_kind == "tariff_item":
+            return "tariff item"
+        if record_kind == "endnote":
+            return "endnote"
+        if instrument_kind == "regulation":
+            return "regulation"
+        if instrument_kind == "amending_act":
+            return "item"
+        return "section"
+
+
+class PdfAlignment(BaseModel):
+    """A sidecar mapping from one provision chunk to an authorised PDF."""
+
+    chunk_id: str
+    source_pdf: str
+    pdf_page_start: int | None = Field(default=None, ge=1)
+    pdf_page_end: int | None = Field(default=None, ge=1)
+    highlight_quote: str | None = None
+    alignment_confidence: float = Field(ge=0, le=1)
+
+    @model_validator(mode="after")
+    def validate_page_range(self) -> Self:
+        if (
+            self.pdf_page_start is not None
+            and self.pdf_page_end is not None
+            and self.pdf_page_end < self.pdf_page_start
+        ):
+            raise ValueError("pdf_page_end must be on or after pdf_page_start")
+        return self
+
+
+class SourceVersion(BaseModel):
+    """Metadata for one downloaded legislative volume."""
+
+    source_id: str
+    title: str
+    title_id: str
+    register_id: str
+    compilation_number: str | None = None
+    compilation_date: date | None = None
+    effective_from: date
+    effective_to: date | None = None
+    volume: int = Field(ge=1)
+    contents: str | None = None
+    source_docx: str
+    source_pdf: str
+    source_url: str
+    docx_url: str | None = None
+    pdf_url: str | None = None
+    instrument_kind: InstrumentKind
+    amendment_status: AmendmentStatus = "not_applicable"
+
+    @model_validator(mode="after")
+    def validate_effective_dates(self) -> Self:
+        if self.effective_to is not None and self.effective_to < self.effective_from:
+            raise ValueError("effective_to must be on or after effective_from")
+        return self
+
+
+class SearchHit(BaseModel):
+    record: ProvisionRecord
+    alignment: PdfAlignment | None = None
+    score: float
+
+
+class SearchResponse(BaseModel):
+    query: str
+    hits: list[SearchHit] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+
+
+class IngestionWarning(BaseModel):
+    code: str
+    message: str
+    source_path: str | None = None
+    element_position: int | None = Field(default=None, ge=0)
+
+
+class IngestionReport(BaseModel):
+    source_count: int = Field(ge=0)
+    record_count: int = Field(ge=0)
+    alignment_count: int = Field(default=0, ge=0)
+    warnings: list[IngestionWarning] = Field(default_factory=list)
+    input_checksums: dict[str, str] = Field(default_factory=dict)
+
+
+class IndexMetadata(BaseModel):
+    collection: str
+    dense_model: str
+    sparse_model: str
+    corpus_checksum: str
+    record_count: int = Field(ge=0)
+    built_at: datetime
+
+
+class AnswerCitation(BaseModel):
+    chunk_id: str
+    label: str
+    quote: str
+    note: str | None = None
+
+
+class EnrichedCitation(AnswerCitation):
+    title: str
+    title_id: str
+    register_id: str
+    compilation_number: str | None = None
+    effective_from: date
+    effective_to: date | None = None
+    source_id: str
+    source_pdf: str
+    pdf_page_start: int | None = Field(default=None, ge=1)
+    pdf_page_end: int | None = Field(default=None, ge=1)
+    highlight_quote: str | None = None
+
+
+class StructuredAnswer(BaseModel):
+    answer_markdown: str
+    citations: list[AnswerCitation] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+    cannot_answer: bool = False
+
+
+class PromptContext(BaseModel):
+    rendered_context: str
+    allowed_chunk_ids: set[str] = Field(default_factory=set)
+    warnings: list[str] = Field(default_factory=list)
+

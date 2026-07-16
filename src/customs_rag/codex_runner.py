@@ -98,6 +98,7 @@ def build_codex_argv(schema: Path, prompt: str, session_id: str | None) -> list[
         "resume",
         "--json",
         "--ignore-user-config",
+        "--skip-git-repo-check",
         "--output-schema",
         str(schema),
         session_id,

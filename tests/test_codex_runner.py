@@ -233,6 +233,7 @@ def test_build_codex_argv_matches_installed_initial_and_resume_syntax() -> None:
         "resume",
         "--json",
         "--ignore-user-config",
+        "--skip-git-repo-check",
         "--output-schema",
         str(SCHEMA_PATH),
         SESSION_ID,
@@ -358,13 +359,14 @@ async def test_follow_up_uses_exact_resume_argv(
         "resume",
         "--json",
         "--ignore-user-config",
+        "--skip-git-repo-check",
         "--output-schema",
         str(SCHEMA_PATH),
         SESSION_ID,
     ]
     assert "What about subsection 2?" in argv[-1]
     assert "--sandbox" not in argv
-    assert "--skip-git-repo-check" not in argv
+    assert "--skip-git-repo-check" in argv
 
 
 @pytest.mark.asyncio

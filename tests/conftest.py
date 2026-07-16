@@ -1,12 +1,13 @@
 from datetime import date
 from pathlib import Path
 
+import pymupdf
 import pytest
 from docx import Document
 from docx.document import Document as DocumentObject
 from docx.enum.style import WD_STYLE_TYPE
 
-from customs_rag.models import SourceVersion
+from customs_rag.models import ProvisionRecord, SourceVersion
 
 LEGISLATION_PARAGRAPHS = [
     "(1) Alpha paragraph stays intact at a legislative paragraph boundary. "
@@ -273,4 +274,104 @@ def amending_docx(tmp_path: Path) -> Path:
     document.add_paragraph("1 Subsection 19AABA(1)", style="ItemHead")
     document.add_paragraph("Repeal the subsection and substitute new text.", style="Item")
     document.save(path)
+    return path
+
+
+@pytest.fixture
+def provision_record() -> ProvisionRecord:
+    return ProvisionRecord.from_text(
+        title="Customs Act 1901",
+        title_id="C1901A00006",
+        register_id="C2026C00161",
+        volume=1,
+        provision="71AAAI",
+        heading="Authority to deal",
+        source_text=(
+            "(1) The Collector may grant an authority to deal with the goods.\n"
+            "(2) The authority may be revoked by written notice."
+        ),
+        effective_from=date(2026, 3, 28),
+    )
+
+
+@pytest.fixture
+def sample_pdf(tmp_path: Path) -> Path:
+    path = tmp_path / "sample-authorised.pdf"
+    document = pymupdf.open()
+    contents = document.new_page()
+    contents.insert_textbox(
+        pymupdf.Rect(72, 120, 520, 300),
+        "Contents\n71AAAI Authority to deal ........ 2",
+        fontsize=11,
+    )
+    operative = document.new_page()
+    operative.insert_textbox(
+        pymupdf.Rect(72, 140, 520, 400),
+        (
+            "71AAAI Authority to deal\n"
+            "(1) The Collector may grant an authority to deal with the goods.\n"
+            "(2) The authority may be revoked by written notice."
+        ),
+        fontsize=11,
+    )
+    document.set_toc([[1, "71AAAI Authority to deal", 2]])
+    document.save(path)
+    document.close()
+    return path
+
+
+@pytest.fixture
+def blank_pdf(tmp_path: Path) -> Path:
+    path = tmp_path / "blank.pdf"
+    document = pymupdf.open()
+    document.new_page()
+    document.new_page()
+    document.save(path)
+    document.close()
+    return path
+
+
+@pytest.fixture
+def multi_page_section_pdf(tmp_path: Path) -> Path:
+    path = tmp_path / "multi-page-section.pdf"
+    document = pymupdf.open()
+    opening = document.new_page()
+    opening.insert_textbox(
+        pymupdf.Rect(72, 140, 520, 300),
+        "4 Definitions\nIn this instrument:",
+        fontsize=11,
+    )
+    continuation = document.new_page()
+    continuation.insert_textbox(
+        pymupdf.Rect(72, 140, 520, 300),
+        (
+            "A much longer continuation definition appears on this later page "
+            "and should not displace the opening page for the first child."
+        ),
+        fontsize=11,
+    )
+    document.set_toc([[1, "4 Definitions", 1]])
+    document.save(path)
+    document.close()
+    return path
+
+
+@pytest.fixture
+def competing_matches_pdf(tmp_path: Path) -> Path:
+    path = tmp_path / "competing-matches.pdf"
+    document = pymupdf.open()
+    excerpt_only = document.new_page()
+    excerpt_only.insert_textbox(
+        pymupdf.Rect(72, 140, 520, 300),
+        "(1) The Collector may grant an authority to deal with the goods.",
+        fontsize=11,
+    )
+    heading_only = document.new_page()
+    heading_only.insert_textbox(
+        pymupdf.Rect(72, 140, 520, 300),
+        "71AAAI Authority to deal",
+        fontsize=11,
+    )
+    document.save(path)
+    document.close()
     return path

@@ -53,3 +53,6 @@ strict = true
 plugins = ["pydantic.mypy"]
 files = ["src/customs_rag"]
 
+[[tool.mypy.overrides]]
+module = ["pymupdf", "pymupdf.*"]
+follow_imports = "skip"

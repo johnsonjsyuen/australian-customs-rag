@@ -1,218 +1,373 @@
-# Local Australian Customs Legislation RAG Design
+# Australian Customs Legislation RAG Web Application Design
 
 **Date:** 2026-07-16  
-**Status:** Approved for implementation by the user's “implement it” instruction
+**Status:** Approved by the user's selection of option 1 (`codex exec --json`)
+and subsequent explicit approval
 
 ## Objective
 
-Build a local, reproducible retrieval system over the downloaded Customs Act
-1901, Customs Tariff Act 1995, Customs Regulation 2015, and the commenced but
-unincorporated 2026 tariff amendment. Codex must be able to search the corpus
-through read-only MCP tools and receive provision-level text with legal-version
-metadata and source paths.
+Build a reproducible, local-first research application over the downloaded
+Customs Act 1901, Customs Tariff Act 1995, Customs Regulation 2015, and the
+commenced but unincorporated 2026 tariff amendment. A user asks questions in a
+persisted conversation on the left. The right pane continuously displays the
+complete authorised PDF volume containing the selected citation and highlights
+the relevant passage.
 
-The implementation must not generate legal answers itself. It retrieves
-grounded source passages; Codex remains responsible for synthesis and must cite
-the returned title, provision, register ID, effective dates, and source.
+The normal runtime requires `uv` and an authenticated Codex CLI. It does not
+require users to create or activate a virtual environment, run Node.js, or
+provide a separate API key. Node.js is a development-only dependency; the
+compiled React assets are committed and served by Python.
 
-## Selected approach
+This is a single-user application for a trusted local machine or trusted remote
+server. It has no authentication or multi-user isolation. It provides grounded
+legal research, explicit source versions, and currency warnings; it does not
+claim to provide legal advice.
 
-Use a Python package with four explicit boundaries:
+## Selected architecture
 
-1. A deterministic DOCX parser converts source documents into normalized JSONL.
-2. A repository provides exact lookups over normalized records.
-3. A local Qdrant index provides hybrid dense-and-BM25 retrieval.
-4. A service exposes the same operations through a CLI and an MCP server.
+The system has seven bounded components:
 
-Qdrant runs in embedded local-path mode and persists under `.customs-rag/qdrant`.
-FastEmbed computes both dense and sparse representations locally. Indexing is an
-offline operation; the MCP server and an indexing command must not open the same
-embedded Qdrant path concurrently. The CLI reports this constraint with a
-specific remediation message.
+1. A deterministic DOCX parser produces provision-aware normalized JSONL.
+2. A PDF aligner associates records with authorised PDF volumes, page hints,
+   and stable source quotes.
+3. A repository handles exact lookups and a local embedded Qdrant index handles
+   hybrid dense-plus-BM25 retrieval.
+4. A retrieval service validates queries, fuses results, and owns legislation
+   currency warnings.
+5. A Codex runner invokes `codex exec --json` for initial turns and
+   `codex exec resume <SESSION_ID> --json` for follow-ups. It streams events and
+   enforces a structured answer schema.
+6. A FastAPI application exposes conversations, streaming turns, sources, PDF
+   files, health checks, and the compiled frontend.
+7. A React/TypeScript application renders persisted chat and a PDF.js reader.
+
+The standalone CLI and read-only MCP tools remain supported so Codex can query
+the corpus outside the web application. The web service retrieves sources
+before invoking Codex rather than relying on an MCP tool call during every
+answer. This makes source selection deterministic and testable while preserving
+the same retrieval service as the CLI and MCP adapters.
 
 ## Inputs and generated artifacts
 
-Authoritative input metadata comes from `corpus/manifest.json`. DOCX files are
-the extraction inputs and corresponding PDFs remain the authoritative citation
-copies.
+`corpus/manifest.json` is the authoritative input manifest. DOCX files provide
+structured extraction text. Corresponding authorised PDFs are the documents
+shown and cited to users.
 
-Generated files are:
+Generated artifacts are:
 
 - `corpus/normalized/provisions.jsonl`: canonical parsed records
-- `corpus/normalized/ingestion-report.json`: source counts, record counts,
-  warnings, and input checksums
-- `.customs-rag/qdrant/`: disposable local search index
-- `.customs-rag/index-metadata.json`: embedding models, corpus checksum, record
-  count, and indexing timestamp
+- `corpus/normalized/ingestion-report.json`: counts, warnings, and checksums
+- `corpus/normalized/pdf-alignment.jsonl`: record-to-PDF page and quote mapping
+- `.customs-rag/qdrant/`: disposable embedded search index
+- `.customs-rag/index-metadata.json`: models, checksum, count, and build time
+- `.customs-rag/app.db`: conversations, messages, citations, and view state
 
-Normalized JSONL is the durable intermediate representation. The Qdrant index
-can always be rebuilt from it.
+Normalized JSONL files are durable intermediate representations. Qdrant can be
+rebuilt from them. Runtime-generated normalized data, indexes, and databases are
+excluded from Git. Source documents, manifests, compiled frontend assets,
+evaluation cases, and lockfiles are committed.
 
 ## Normalized record model
 
 Every record contains:
 
-- `chunk_id`: deterministic identifier derived from title ID, provision or
-  tariff code, volume, and child index
-- `title`, `title_id`, `register_id`, `compilation_number`
-- `compilation_date`, `effective_from`, `effective_to`
-- `volume`, `contents`, `source_docx`, `source_pdf`, `source_url`
+- `chunk_id`: deterministic title/provision/volume/child identifier
+- `title`, `title_id`, `register_id`, and `compilation_number`
+- `compilation_date`, `effective_from`, and nullable `effective_to`
+- `volume`, `contents`, `source_docx`, `source_pdf`, and `source_url`
 - `instrument_kind`: `act`, `regulation`, or `amending_act`
-- `part`, `division`, `subdivision`, `schedule`, and `chapter` when present
+- `part`, `division`, `subdivision`, `schedule`, and `chapter`
 - `provision`, `heading`, and `parent_provision`
 - `record_kind`: `provision`, `tariff_item`, `definition`, or `endnote`
-- `defined_terms`: terms introduced by definition paragraphs within the record
-- `operative`: false for endnotes, true otherwise
-- `amendment_status`: `incorporated`, `unincorporated`, or `not_applicable`
-- `text`: complete retrieval text, including a compact title and hierarchy
-  prefix followed by the source wording
-- `chunk_index` and `chunk_count`
+- `defined_terms`, `operative`, and `amendment_status`
+- complete retrieval `text`, `chunk_index`, and `chunk_count`
 
-Dates use ISO `YYYY-MM-DD` strings. Missing end dates are null. A record is
-applicable to an `as_of` date when `effective_from <= as_of` and either
-`effective_to` is null or `as_of <= effective_to`.
+The PDF alignment sidecar is keyed by `chunk_id` and contains `source_pdf`,
+`pdf_page_start`, `pdf_page_end`, `highlight_quote`, and
+`alignment_confidence`. Keeping alignment separate leaves provision records
+deterministic when only the PDF extraction library or matching algorithm changes.
 
-## DOCX parsing rules
+Dates use ISO `YYYY-MM-DD`. Date applicability is inclusive. Missing alignment
+fields do not prevent retrieval; the UI reports the degraded citation and still
+opens the correct PDF volume.
 
-The parser iterates paragraphs and tables in document-body order. It skips
-cover pages and tables of contents, beginning operative parsing after the long
-title or first non-TOC legislative heading.
+## DOCX parsing
 
-Office of Parliamentary Counsel paragraph styles drive structure:
+The parser iterates paragraphs and tables in document-body order. It skips cover
+pages and tables of contents, beginning after the long title or first operative
+legislative heading.
+
+Office of Parliamentary Counsel styles drive structure:
 
 - `ActHead 2` through `ActHead 4` update Part, Division, Subdivision, Schedule,
   or Chapter hierarchy.
-- `ActHead 5` starts a section or regulation record. Its leading identifier is
-  the provision and the remainder is the heading.
+- `ActHead 5` starts a section or regulation record.
 - `ItemHead` starts an amending item record.
-- `Definition` paragraphs contribute defined-term metadata while remaining in
-  their parent provision text.
-- `subsection`, `subsection2`, `paragraph`, nested paragraph styles,
-  `SubsectionHead`, `Penalty`, and notes remain in source order.
+- `Definition` contributes defined-term metadata and remains in source text.
+- Subsections, paragraphs, penalties, notes, and tables remain in body order.
 
-Tariff tables are handled specially. A row whose first cell resembles a tariff
-heading or code becomes an individual `tariff_item` record containing the code,
-description, duty rate, current Chapter hierarchy, and inherited table heading.
-Non-tariff tables are rendered as pipe-separated rows and attached to the
-current provision. Repeated merged-cell text is de-duplicated within a row.
+A tariff row whose first cell resembles a tariff heading or code becomes a
+`tariff_item` record containing code, description, duty rate, Chapter, and table
+heading. Other table rows attach to the current provision as de-duplicated
+pipe-separated text. Endnote-only material is non-operative. The 2026 amending
+Act is marked unincorporated.
 
-Endnote-only volumes are ingested as `endnote` records with `operative=false`.
-The amending Act is marked `unincorporated`; its Schedule 1 items retain the
-relationship to the Customs Tariff Act stated in the manifest.
+Records longer than 6,000 characters split only at paragraph or table-row
+boundaries. Exact provision lookup rejoins children in index order.
 
-Records longer than 6,000 characters are split at paragraph or table-row
-boundaries. Every child repeats the title, hierarchy, provision, heading, and
-version prefix. Exact provision lookup rejoins children in `chunk_index` order.
+## PDF alignment and reader behavior
 
-## Hybrid index and retrieval
+Alignment is computed during ingestion with PyMuPDF text extraction. For every
+operative record, the aligner searches the corresponding PDF volume for a
+normalized provision heading and a distinctive source excerpt. It records the
+best page span, a short exact quote suitable for browser matching, and a
+confidence score. It never modifies the authorised PDF.
+
+The frontend uses PDF.js in continuous-scroll mode. The complete selected PDF
+is opened as one document, while pages are rendered lazily for browser
+performance. A citation click:
+
+1. selects the cited volume;
+2. navigates to `pdf_page_start`;
+3. normalizes the PDF.js text layer and matches `highlight_quote`;
+4. draws translucent rectangles over matching text items; and
+5. keeps all other pages available above and below the cited page.
+
+When exact browser matching fails, the reader highlights the page margin and
+displays the provision label. When alignment is absent, it opens the authorised
+PDF at page one and shows a clear mapping warning. Citation chips switch among
+multiple instruments without changing the conversation.
+
+## Hybrid retrieval
 
 Each record is stored as one Qdrant point with named vectors:
 
-- `dense`: a local FastEmbed sentence-transformer vector
-- `bm25`: a local sparse BM25 vector with IDF weighting
+- `dense`: `sentence-transformers/all-MiniLM-L6-v2` through FastEmbed
+- `bm25`: `Qdrant/bm25` sparse vectors with IDF weighting
 
-Search runs both paths, over-fetches candidates, and fuses rankings with
-reciprocal-rank fusion. Payload filters support title IDs, operative status, and
-effective dates. Search results include the fused score and complete normalized
-metadata.
+Search executes both paths, over-fetches, and fuses rankings with reciprocal
+rank fusion. Filters cover title IDs, operative status, and effective dates.
+Exact provision and defined-term requests use the JSONL repository instead of
+approximate vector search. Default search returns eight hits; `top_k` is limited
+to 1–25. Source text supplied to one Codex turn is capped at 40,000 characters;
+records remain whole until the final record would cross the cap.
 
-Default search retrieves eight results. `top_k` is constrained to 1-25. Empty
-queries are rejected. Exact provision and defined-term requests use the JSONL
-repository instead of approximate vector search.
+The server owns the embedded Qdrant path while running. Ingestion may run while
+the server is active, but index rebuilds require the server to stop. `build`,
+`index`, and `doctor` detect the live-owner marker and provide the exact stop and
+retry command instead of risking concurrent embedded-database access.
 
-The initial dense model is `sentence-transformers/all-MiniLM-L6-v2`; the sparse
-model is `Qdrant/bm25`. Both model names are configuration values recorded in
-index metadata so a later quality evaluation can replace them without changing
-the public interfaces.
+Questions concerning the Customs Tariff Act on or after 2026-07-01 always warn
+that compilation C98 must be read with amending Act C2026A00059. The warning is
+included in retrieval results, the Codex prompt, the structured answer, and the
+UI.
 
-## CLI
+## Codex execution contract
 
-The `customs-rag` executable provides:
+The backend invokes the installed Codex executable directly. Initial turns use:
 
-- `ingest`: parse all manifest DOCX inputs and atomically replace normalized
-  artifacts
-- `index`: rebuild Qdrant from normalized JSONL
-- `build`: run ingestion and indexing sequentially
-- `search QUERY`: hybrid retrieval with JSON or readable output
-- `get TITLE_ID PROVISION`: exact provision lookup
-- `find-term TERM`: exact defined-term lookup, optionally filtered by title
-- `list-sources`: display indexed legislation versions and currency warnings
-- `eval`: run the checked-in smoke retrieval cases and return a nonzero status
-  when expected provisions are absent from the top results
-- `doctor`: verify inputs, generated artifacts, models, index metadata, and
-  corpus/index checksum agreement
+```text
+codex exec --json --sandbox read-only --ignore-user-config
+  --skip-git-repo-check --output-schema <answer-schema> <prompt>
+```
 
-Commands use repository-relative defaults but accept explicit manifest,
-normalized-file, and index-path options for tests and alternate installations.
-Machine-readable output goes to stdout; diagnostics and progress go to stderr.
+Follow-ups use the persisted UUID:
 
-## MCP server
+```text
+codex exec resume --json --ignore-user-config
+  --output-schema <answer-schema> <session-id> <prompt>
+```
 
-The `customs-rag-mcp` executable uses FastMCP over STDIO and exposes only
-read-only tools:
+The exact argument ordering is verified against the installed CLI during tests.
+Authentication continues to come from the user's normal Codex login even when
+user configuration is ignored.
 
-- `search_customs_law(query, title_ids=None, as_of=None, top_k=8,
-  operative_only=True)`
-- `get_provision(title_id, provision, as_of=None)`
-- `find_defined_term(term, title_id=None, as_of=None)`
-- `get_chunk(chunk_id)`
-- `list_legislation_versions()`
+Each prompt contains the question, conversation intent, retrieved records,
+currency warnings, and strict instructions to use only supplied legislative
+sources. Codex runs from an isolated empty working directory in a read-only
+sandbox. The service does not expose arbitrary shell or file operations through
+the web API.
 
-Tool responses are structured JSON-compatible objects and never hide currency
-warnings. Searches concerning the Customs Tariff Act on or after 2026-07-01
-include a warning that compilation C98 must be read with amending Act
-C2026A00059.
+`--json` stdout is parsed as JSONL. The runner captures `thread.started`, streams
+status/item events and text deltas when the installed CLI emits them, and
+persists the final session UUID. If a CLI version emits only a completed agent
+message, the UI streams retrieval/status events and then delivers the complete
+answer atomically. The final message must match a checked-in JSON Schema with:
 
-Project `.codex/config.toml` registers the STDIO server. `AGENTS.md` tells Codex
-to use the MCP tools before answering customs-law questions, cite returned
-provisions and versions, disclose currency warnings, and avoid treating the
-output as legal advice.
+- `answer_markdown`
+- `citations[]`: `chunk_id`, `label`, `quote`, and optional explanatory note
+- `warnings[]`
+- `cannot_answer`: boolean
 
-## Errors and operational safety
+The backend rejects citations whose chunk IDs were not in supplied retrieval
+context. It enriches valid citations with authoritative version and PDF mapping
+metadata before storage and delivery.
 
-- Missing or malformed manifest entries fail ingestion before outputs change.
-- Missing DOCX files identify the exact manifest path and source entry.
-- Parser warnings are recorded with source file and element position; a source
-  producing zero operative records is a hard failure.
-- Normalized output and metadata use temporary files followed by atomic rename.
-- Indexing builds a replacement collection and switches only after all records
-  are inserted successfully.
-- Model-download or embedding failures leave the previous index intact.
-- MCP startup fails clearly when normalized artifacts or the index are absent,
-  instructing the user to run `customs-rag build`.
-- All MCP tools are read-only and use bounded result sizes.
+Only one turn runs per conversation at a time. An SSE disconnect starts a
+30-second grace period; reconnecting continues the stream and expiry cancels the
+child process. Explicit cancellation is immediate. Another conversation may run
+concurrently, subject to a configurable global process limit of two.
+
+## Persistence
+
+SQLite uses explicit migrations and foreign keys. Core tables are:
+
+- `conversations`: ID, title, Codex session UUID, timestamps, and status
+- `messages`: ID, conversation ID, role, Markdown content, structured payload,
+  creation time, and failure state
+- `citations`: message ID, ordering, chunk ID, quote, label, PDF path/pages, and
+  warning state
+- `turns`: conversation ID, state, child-process metadata, timestamps, and error
+- `turn_events`: turn ID, monotonic event number, event type, and JSON payload
+- `document_state`: conversation ID, selected PDF, page, zoom, and split ratio
+
+Conversation creation, message persistence, and citation persistence are
+transactional. A server restart preserves history and enables the next turn to
+resume the correct Codex UUID. Users can create, rename, and delete
+conversations; delete cascades through messages, citations, and view state.
+
+## HTTP and streaming API
+
+FastAPI exposes versioned routes:
+
+- `GET /api/health`
+- `GET/POST /api/conversations`
+- `GET/PATCH/DELETE /api/conversations/{id}`
+- `GET /api/conversations/{id}/messages`
+- `POST /api/conversations/{id}/turns`
+- `GET /api/turns/{id}/events` as server-sent events
+- `DELETE /api/turns/{id}` to cancel
+- `GET /api/sources`
+- `GET /api/chunks/{chunk_id}`
+- `GET /api/pdfs/{source_id}` with byte-range support
+
+Turn creation returns a turn ID immediately. SSE events have stable IDs and
+types: `retrieval`, `status`, `delta`, `citation`, `warning`, `complete`, and
+`error`. Reconnecting with `Last-Event-ID` replays persisted events for that
+turn. API errors use a consistent JSON problem shape.
+
+## React interface
+
+The desktop layout uses a draggable 43/57 split:
+
+- Left: conversation history, Markdown messages, citation chips, streaming
+  state, warnings, and composer.
+- Right: source selector, citation navigation, authorised PDF metadata, PDF.js
+  toolbar, continuous document, and text highlights.
+
+Clicking an inline or footer citation updates the right pane without losing
+scroll position for other source volumes. The split ratio and document view are
+persisted per conversation. The interface remains usable on a tablet by turning
+the panes into Chat/PDF tabs. It is not optimized for phone-sized legal reading.
+
+Accessibility requirements include keyboard-operable citation chips, visible
+focus, labelled controls, screen-reader status announcements, non-color-only
+warning states, and reduced-motion support.
+
+## CLI and MCP
+
+`customs-rag` provides:
+
+- `ingest`, `index`, and `build`
+- `search`, `get`, `find-term`, and `list-sources`
+- `eval` and `doctor`
+- `serve --host 127.0.0.1 --port 8000`
+
+`customs-rag-mcp` exposes only:
+
+- `search_customs_law`
+- `get_provision`
+- `find_defined_term`
+- `get_chunk`
+- `list_legislation_versions`
+
+Machine output goes to stdout and diagnostics to stderr. `.codex/config.toml`
+registers the project MCP server for direct Codex use. `AGENTS.md` requires
+retrieval before customs-law answers, full version citations, currency warnings,
+and a legal-information disclaimer.
+
+## Runtime and packaging
+
+Python 3.11+ is managed by `uv`. `uv.lock` is committed. The React source uses
+TypeScript, Vite, PDF.js, React Router, and a small Markdown renderer. A locked
+`package-lock.json` is committed for development. `frontend/dist` is committed
+so `uv run customs-rag serve` works without Node.js.
+
+The README covers:
+
+- prerequisites: Git, `uv`, Codex CLI, and Codex authentication
+- clone, `uv sync --locked`, `uv run customs-rag build`, and serve commands
+- local and trusted-remote binding guidance
+- updating source legislation and rebuilding
+- frontend development and asset rebuild commands
+- troubleshooting Codex auth, model downloads, stale indexes, PDF alignment,
+  Qdrant locking, and remote-browser access
+- legal-information and legislation-currency limitations
+
+The finished repository is pushed to
+`git@github.com:johnsonjsyuen/australian-customs-rag.git` after all acceptance
+checks pass.
+
+## Error handling and safety
+
+- Manifest, source, checksum, or zero-record failures leave prior outputs intact.
+- Parser and PDF alignment warnings include the exact source and location.
+- Index rebuilds cannot replace a working index until all points are inserted.
+- Model-download failures preserve prior artifacts.
+- Startup fails with actionable remediation when the corpus, index, SQLite
+  migration, frontend build, or Codex executable is unavailable.
+- Missing Codex authentication is distinguished from subprocess failure.
+- Malformed JSONL, invalid structured output, hallucinated chunk IDs, timeout,
+  cancellation, and nonzero exits become explicit failed messages and SSE
+  errors; partial text is retained but not presented as a completed answer.
+- PDF paths are resolved only from manifest-known source IDs; user-controlled
+  filesystem paths are never served.
+- Remote binding prints a warning that v1 has no authentication and must sit
+  behind a trusted network or reverse proxy.
 
 ## Testing and acceptance
 
-Development follows test-driven development. Unit tests use small synthetic
-DOCX fixtures and injected fake embedders/indexes; routine tests do not download
-models or require network access.
+Development is test-driven. Routine tests inject fake embedders and a fake Codex
+process and do not require downloads or credentials.
 
 Coverage includes:
 
-- body-order parsing and TOC exclusion
-- hierarchy and provision detection
-- definition extraction
-- tariff-table row preservation
-- endnote and unincorporated-amendment metadata
-- deterministic IDs and long-record splitting
-- date and title filters
-- dense/sparse fusion through an index test double
-- exact provision reconstruction
-- CLI JSON/error behavior
-- MCP tool validation and currency warnings
-- stale-index detection
+- body-order parsing, TOC exclusion, hierarchy, definitions, tariff rows,
+  endnotes, amendments, splitting, and deterministic IDs
+- inclusive dates, exact reconstruction, hybrid fusion, filters, warnings, and
+  stale-index detection
+- real-PDF provision/page alignment and fallback behavior
+- Codex command construction, JSONL parsing, session persistence, schema
+  validation, citation allow-listing, cancellation, and concurrency
+- SQLite migrations, restart persistence, cascade delete, and view state
+- API validation, byte ranges, SSE replay, failure states, and static serving
+- React message streaming, Markdown, citation selection, PDF switching,
+  highlighting/fallbacks, warnings, keyboard use, and responsive tabs
+- CLI, MCP, doctor, and evaluation behavior
 
-An opt-in integration test builds a temporary real local Qdrant collection with
-FastEmbed. Final acceptance additionally runs the complete corpus build,
-`doctor`, smoke retrieval evaluation, and representative exact lookups for a
-Customs Act section, a regulation, a tariff code, and the 2026 amendment.
+Final acceptance requires a complete real-corpus build plus these workflows:
+
+1. Ask a direct Customs Act provision question, receive a grounded answer, click
+   its citation, and see the complete correct PDF volume at a highlighted page.
+2. Ask for a defined term and verify exact lookup appears among supplied sources.
+3. Ask a tariff duty/classification question and see both C98 and the commenced
+   C2026A00059 currency warning where applicable.
+4. Ask a cross-instrument question and switch between Act and Regulation PDFs
+   using answer citations.
+5. Restart the server, reopen a conversation, preserve its messages and PDF
+   state, and complete a follow-up through the stored Codex session UUID.
+6. Run `doctor`, retrieval smoke evaluation, Python tests, static checks,
+   frontend tests, production build, and browser end-to-end tests successfully.
+
+At least one workflow invokes the installed authenticated Codex CLI end to end.
+Deterministic fake-Codex workflows cover all other answer and UI branches.
 
 ## Non-goals
 
-- Generating legal advice or autonomous legal conclusions
-- Automatically consolidating the unincorporated tariff amendment into C98
-- OCR, because the supplied DOCX files contain structured text
-- A web user interface
-- Remote hosting, authentication, or multi-user concurrency
-- Historical-version crawling beyond the downloaded corpus
+- Legal advice or autonomous legal conclusions
+- Automatic consolidation of the unincorporated amendment into compilation C98
+- OCR of image-only legislation
+- Authentication, public internet exposure, or multi-user concurrency
+- Historical-version crawling beyond the checked-in manifest
+- Editing legislation or arbitrary file/shell access through the web interface
+- A native mobile application

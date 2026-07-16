@@ -116,6 +116,30 @@ def test_parser_preserves_content_directly_under_a_hierarchy_heading(
     assert "Place | Australia" in records[0].text
 
 
+def test_parser_keeps_hyphenated_hierarchy_record_ids_unique(
+    hyphenated_hierarchy_docx, source_version: SourceVersion
+) -> None:
+    records = DocxParser().parse(hyphenated_hierarchy_docx, source_version)
+
+    assert [record.provision for record in records] == ["Part 4-1", "Part 4-2"]
+    assert [record.chunk_id for record in records] == [
+        "C1901A00006:part-4-1:v1:c1",
+        "C1901A00006:part-4-2:v1:c1",
+    ]
+
+
+def test_parser_qualifies_repeated_schedule_clauses_by_part(
+    multipart_schedule_docx, source_version: SourceVersion
+) -> None:
+    records = DocxParser().parse(multipart_schedule_docx, source_version)
+
+    assert [record.provision for record in records] == [
+        "Schedule 13 Part 1 clause 1",
+        "Schedule 13 Part 2 clause 1",
+    ]
+    assert len({record.chunk_id for record in records}) == len(records)
+
+
 def test_parser_emits_tariff_item(
     tariff_docx, tariff_source: SourceVersion
 ) -> None:

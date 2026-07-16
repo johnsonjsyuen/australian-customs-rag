@@ -413,8 +413,12 @@ def _qualified_provision(raw_provision: str, hierarchy: _Hierarchy, style: str) 
         return raw_provision
     match = re.match(r"^Schedule\s+([0-9A-Z]+)\b", hierarchy.schedule, re.IGNORECASE)
     schedule = f"Schedule {match.group(1)}" if match else hierarchy.schedule.split("—", 1)[0]
+    components = [schedule]
+    if hierarchy.part and hierarchy.part.casefold().startswith("part"):
+        components.append(_short_hierarchy_label(hierarchy.part, "Part"))
     unit = "item" if style == "itemhead" else "clause"
-    return f"{schedule} {unit} {raw_provision}"
+    components.extend((unit, raw_provision))
+    return " ".join(components)
 
 
 def _structural_provision(heading: str, hierarchy: _Hierarchy) -> str:
@@ -483,7 +487,11 @@ def _structural_key(pending: _PendingRecord) -> _StructuralKey:
 
 
 def _short_hierarchy_label(value: str, kind: str) -> str:
-    match = re.match(rf"^{kind}\s+([0-9A-ZIVXLC]+)\b", value, re.IGNORECASE)
+    match = re.match(
+        rf"^{kind}\s+([0-9A-ZIVXLC]+(?:[.-][0-9A-ZIVXLC]+)*)\b",
+        value,
+        re.IGNORECASE,
+    )
     return f"{kind} {match.group(1)}" if match else value.split("—", 1)[0]
 
 

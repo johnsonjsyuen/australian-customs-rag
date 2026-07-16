@@ -175,6 +175,797 @@
           "pdf_url": "https://www.legislation.gov.au/C2026A00059/asmade/2026-06-30/text/original/pdf"
         }
       ]
+    },
+    {
+      "title": "A New Tax System (Goods and Services Tax) Act 1999",
+      "title_id": "C2004A00446",
+      "register_id": "C2026C00081",
+      "compilation_number": "96",
+      "compilation_date": "2026-01-01",
+      "effective_from": "2026-01-01",
+      "effective_to": null,
+      "status_at_download": "in_force",
+      "commenced_unincorporated_amendments": false,
+      "source_page": "https://www.legislation.gov.au/C2004A00446/latest/downloads",
+      "volumes": [
+        {
+          "volume": 1,
+          "contents": "Volume 1",
+          "docx": "raw/a-new-tax-system-goods-and-services-tax-act-1999/a-new-tax-system-goods-and-services-tax-act-1999-c2026c00081-vol-1.docx",
+          "pdf": "raw/a-new-tax-system-goods-and-services-tax-act-1999/a-new-tax-system-goods-and-services-tax-act-1999-c2026c00081-vol-1.pdf"
+        },
+        {
+          "volume": 2,
+          "contents": "Volume 2",
+          "docx": "raw/a-new-tax-system-goods-and-services-tax-act-1999/a-new-tax-system-goods-and-services-tax-act-1999-c2026c00081-vol-2.docx",
+          "pdf": "raw/a-new-tax-system-goods-and-services-tax-act-1999/a-new-tax-system-goods-and-services-tax-act-1999-c2026c00081-vol-2.pdf"
+        }
+      ]
+    },
+    {
+      "title": "A New Tax System (Goods and Services Tax) Regulations 2019",
+      "title_id": "F2019L00417",
+      "register_id": "F2025C01015",
+      "compilation_number": "5",
+      "compilation_date": "2025-11-01",
+      "effective_from": "2025-11-01",
+      "effective_to": null,
+      "status_at_download": "in_force",
+      "commenced_unincorporated_amendments": false,
+      "source_page": "https://www.legislation.gov.au/F2019L00417/latest/downloads",
+      "volumes": [
+        {
+          "volume": 1,
+          "contents": "Complete compilation",
+          "docx": "raw/a-new-tax-system-goods-and-services-tax-regulations-2019/a-new-tax-system-goods-and-services-tax-regulations-2019-f2025c01015.docx",
+          "pdf": "raw/a-new-tax-system-goods-and-services-tax-regulations-2019/a-new-tax-system-goods-and-services-tax-regulations-2019-f2025c01015.pdf"
+        }
+      ]
+    },
+    {
+      "title": "Administrative Decisions (Judicial Review) Act 1977",
+      "title_id": "C2004A01697",
+      "register_id": "C2026C00069",
+      "compilation_number": "131",
+      "compilation_date": "2026-01-22",
+      "effective_from": "2026-01-22",
+      "effective_to": "2026-06-30",
+      "status_at_download": "in_force_with_commenced_unincorporated_amendment",
+      "commenced_unincorporated_amendments": true,
+      "source_page": "https://www.legislation.gov.au/C2004A01697/latest/downloads",
+      "unincorporated_amendment_register_ids": [
+        "C2025A00057"
+      ],
+      "volumes": [
+        {
+          "volume": 1,
+          "contents": "Complete compilation",
+          "docx": "raw/administrative-decisions-judicial-review-act-1977/administrative-decisions-judicial-review-act-1977-c2026c00069.docx",
+          "pdf": "raw/administrative-decisions-judicial-review-act-1977/administrative-decisions-judicial-review-act-1977-c2026c00069.pdf"
+        }
+      ]
+    },
+    {
+      "title": "Administrative Review Tribunal Act 2024",
+      "title_id": "C2024A00040",
+      "register_id": "C2026C00202",
+      "compilation_number": "5",
+      "compilation_date": "2026-05-18",
+      "effective_from": "2026-05-18",
+      "effective_to": null,
+      "status_at_download": "in_force",
+      "commenced_unincorporated_amendments": false,
+      "source_page": "https://www.legislation.gov.au/C2024A00040/latest/downloads",
+      "volumes": [
+        {
+          "volume": 1,
+          "contents": "Complete compilation",
+          "docx": "raw/administrative-review-tribunal-act-2024/administrative-review-tribunal-act-2024-c2026c00202.docx",
+          "pdf": "raw/administrative-review-tribunal-act-2024/administrative-review-tribunal-act-2024-c2026c00202.pdf"
+        }
+      ]
+    },
+    {
+      "title": "Administrative Review Tribunal Amendment (2026 Measures No. 1) Rules 2026",
+      "title_id": "F2026L00559",
+      "register_id": "F2026L00559",
+      "version": "as_made",
+      "relevant_commencement_date": "2026-05-18",
+      "relationship": "Schedule 1 items 1-3 amended the Administrative Review Tribunal Rules 2024 from 18 May 2026; items 4-7 commenced on 1 July 2026.",
+      "source_page": "https://www.legislation.gov.au/F2026L00559/asmade/downloads",
+      "volumes": [
+        {
+          "volume": 1,
+          "contents": "Complete as-made amending instrument",
+          "docx": "raw/administrative-review-tribunal-amendment-2026-measures-no-1-rules-2026/administrative-review-tribunal-amendment-2026-measures-no-1-rules-2026-f2026l00559.docx",
+          "pdf": "raw/administrative-review-tribunal-amendment-2026-measures-no-1-rules-2026/administrative-review-tribunal-amendment-2026-measures-no-1-rules-2026-f2026l00559.pdf"
+        }
+      ]
+    },
+    {
+      "title": "Administrative Review Tribunal Rules 2024",
+      "title_id": "F2024L01179",
+      "register_id": "F2026C00479",
+      "compilation_number": "2",
+      "compilation_date": "2026-05-18",
+      "effective_from": "2026-05-18",
+      "effective_to": "2026-06-30",
+      "status_at_download": "in_force_with_commenced_unincorporated_amendment",
+      "commenced_unincorporated_amendments": true,
+      "source_page": "https://www.legislation.gov.au/F2024L01179/latest/downloads",
+      "unincorporated_amendment_register_ids": [
+        "F2026L00559"
+      ],
+      "volumes": [
+        {
+          "volume": 1,
+          "contents": "Complete compilation",
+          "docx": "raw/administrative-review-tribunal-rules-2024/administrative-review-tribunal-rules-2024-f2026c00479.docx",
+          "pdf": "raw/administrative-review-tribunal-rules-2024/administrative-review-tribunal-rules-2024-f2026c00479.pdf"
+        }
+      ]
+    },
+    {
+      "title": "Autonomous Sanctions Act 2011",
+      "title_id": "C2011A00038",
+      "register_id": "C2024C00138",
+      "compilation_number": "4",
+      "compilation_date": "2024-04-09",
+      "effective_from": "2024-04-09",
+      "effective_to": null,
+      "status_at_download": "in_force",
+      "commenced_unincorporated_amendments": false,
+      "source_page": "https://www.legislation.gov.au/C2011A00038/latest/downloads",
+      "volumes": [
+        {
+          "volume": 1,
+          "contents": "Complete compilation",
+          "docx": "raw/autonomous-sanctions-act-2011/autonomous-sanctions-act-2011-c2024c00138.docx",
+          "pdf": "raw/autonomous-sanctions-act-2011/autonomous-sanctions-act-2011-c2024c00138.pdf"
+        }
+      ]
+    },
+    {
+      "title": "Autonomous Sanctions Regulations 2011",
+      "title_id": "F2011L02673",
+      "register_id": "F2025C01175",
+      "compilation_number": "18",
+      "compilation_date": "2025-12-05",
+      "effective_from": "2025-12-05",
+      "effective_to": null,
+      "status_at_download": "in_force",
+      "commenced_unincorporated_amendments": false,
+      "source_page": "https://www.legislation.gov.au/F2011L02673/latest/downloads",
+      "volumes": [
+        {
+          "volume": 1,
+          "contents": "Complete compilation",
+          "docx": "raw/autonomous-sanctions-regulations-2011/autonomous-sanctions-regulations-2011-f2025c01175.docx",
+          "pdf": "raw/autonomous-sanctions-regulations-2011/autonomous-sanctions-regulations-2011-f2025c01175.pdf"
+        }
+      ]
+    },
+    {
+      "title": "Biosecurity Act 2015",
+      "title_id": "C2015A00061",
+      "register_id": "C2026C00044",
+      "compilation_number": "20",
+      "compilation_date": "2026-01-01",
+      "effective_from": "2026-01-01",
+      "effective_to": null,
+      "status_at_download": "in_force",
+      "commenced_unincorporated_amendments": false,
+      "source_page": "https://www.legislation.gov.au/C2015A00061/latest/downloads",
+      "volumes": [
+        {
+          "volume": 1,
+          "contents": "Volume 1",
+          "docx": "raw/biosecurity-act-2015/biosecurity-act-2015-c2026c00044-vol-1.docx",
+          "pdf": "raw/biosecurity-act-2015/biosecurity-act-2015-c2026c00044-vol-1.pdf"
+        },
+        {
+          "volume": 2,
+          "contents": "Volume 2",
+          "docx": "raw/biosecurity-act-2015/biosecurity-act-2015-c2026c00044-vol-2.docx",
+          "pdf": "raw/biosecurity-act-2015/biosecurity-act-2015-c2026c00044-vol-2.pdf"
+        }
+      ]
+    },
+    {
+      "title": "Biosecurity Charges Imposition (Customs) Act 2015",
+      "title_id": "C2014A00016",
+      "register_id": "C2016C00675",
+      "compilation_number": "1",
+      "compilation_date": "2016-06-16",
+      "effective_from": "2016-06-16",
+      "effective_to": null,
+      "status_at_download": "in_force",
+      "commenced_unincorporated_amendments": false,
+      "source_page": "https://www.legislation.gov.au/C2014A00016/latest/downloads",
+      "volumes": [
+        {
+          "volume": 1,
+          "contents": "Complete compilation",
+          "docx": "raw/biosecurity-charges-imposition-customs-act-2015/biosecurity-charges-imposition-customs-act-2015-c2016c00675.docx",
+          "pdf": "raw/biosecurity-charges-imposition-customs-act-2015/biosecurity-charges-imposition-customs-act-2015-c2016c00675.pdf"
+        }
+      ]
+    },
+    {
+      "title": "Biosecurity Charges Imposition (Customs) Regulation 2016",
+      "title_id": "F2016L00723",
+      "register_id": "F2026C00604",
+      "compilation_number": "8",
+      "compilation_date": "2026-07-01",
+      "effective_from": "2026-07-01",
+      "effective_to": null,
+      "status_at_download": "in_force",
+      "commenced_unincorporated_amendments": false,
+      "source_page": "https://www.legislation.gov.au/F2016L00723/latest/downloads",
+      "volumes": [
+        {
+          "volume": 1,
+          "contents": "Complete compilation",
+          "docx": "raw/biosecurity-charges-imposition-customs-regulation-2016/biosecurity-charges-imposition-customs-regulation-2016-f2026c00604.docx",
+          "pdf": "raw/biosecurity-charges-imposition-customs-regulation-2016/biosecurity-charges-imposition-customs-regulation-2016-f2026c00604.pdf"
+        }
+      ]
+    },
+    {
+      "title": "Biosecurity (Conditionally Non-prohibited Goods) Determination 2021",
+      "title_id": "F2021L00258",
+      "register_id": "F2022C01065",
+      "compilation_number": "5",
+      "compilation_date": "2022-09-07",
+      "effective_from": "2022-09-07",
+      "effective_to": null,
+      "status_at_download": "in_force",
+      "commenced_unincorporated_amendments": false,
+      "rectified": true,
+      "source_page": "https://www.legislation.gov.au/F2021L00258/latest/downloads",
+      "volumes": [
+        {
+          "volume": 1,
+          "contents": "Complete compilation",
+          "docx": "raw/biosecurity-conditionally-non-prohibited-goods-determination-2021/biosecurity-conditionally-non-prohibited-goods-determination-2021-f2022c01065.docx",
+          "pdf": "raw/biosecurity-conditionally-non-prohibited-goods-determination-2021/biosecurity-conditionally-non-prohibited-goods-determination-2021-f2022c01065.pdf"
+        }
+      ]
+    },
+    {
+      "title": "Biosecurity Regulation 2016",
+      "title_id": "F2016L00756",
+      "register_id": "F2026C00577",
+      "compilation_number": "17",
+      "compilation_date": "2026-07-01",
+      "effective_from": "2026-07-01",
+      "effective_to": null,
+      "status_at_download": "in_force",
+      "commenced_unincorporated_amendments": false,
+      "source_page": "https://www.legislation.gov.au/F2016L00756/latest/downloads",
+      "volumes": [
+        {
+          "volume": 1,
+          "contents": "Complete compilation",
+          "docx": "raw/biosecurity-regulation-2016/biosecurity-regulation-2016-f2026c00577.docx",
+          "pdf": "raw/biosecurity-regulation-2016/biosecurity-regulation-2016-f2026c00577.pdf"
+        }
+      ]
+    },
+    {
+      "title": "Charter of the United Nations Act 1945",
+      "title_id": "C1945A00032",
+      "register_id": "C2021C00518",
+      "compilation_number": "15",
+      "compilation_date": "2021-09-14",
+      "effective_from": "2021-09-14",
+      "effective_to": null,
+      "status_at_download": "in_force",
+      "commenced_unincorporated_amendments": false,
+      "source_page": "https://www.legislation.gov.au/C1945A00032/latest/downloads",
+      "volumes": [
+        {
+          "volume": 1,
+          "contents": "Complete compilation",
+          "docx": "raw/charter-of-the-united-nations-act-1945/charter-of-the-united-nations-act-1945-c2021c00518.docx",
+          "pdf": "raw/charter-of-the-united-nations-act-1945/charter-of-the-united-nations-act-1945-c2021c00518.pdf"
+        }
+      ]
+    },
+    {
+      "title": "Charter of the United Nations (Dealing with Assets) Regulations 2008",
+      "title_id": "F2008L00917",
+      "register_id": "F2026C00283",
+      "compilation_number": "11",
+      "compilation_date": "2026-03-26",
+      "effective_from": "2026-03-26",
+      "effective_to": null,
+      "status_at_download": "in_force",
+      "commenced_unincorporated_amendments": false,
+      "source_page": "https://www.legislation.gov.au/F2008L00917/latest/downloads",
+      "volumes": [
+        {
+          "volume": 1,
+          "contents": "Complete compilation",
+          "docx": "raw/charter-of-the-united-nations-dealing-with-assets-regulations-2008/charter-of-the-united-nations-dealing-with-assets-regulations-2008-f2026c00283.docx",
+          "pdf": "raw/charter-of-the-united-nations-dealing-with-assets-regulations-2008/charter-of-the-united-nations-dealing-with-assets-regulations-2008-f2026c00283.pdf"
+        }
+      ]
+    },
+    {
+      "title": "Commerce (Trade Descriptions) Act 1905",
+      "title_id": "C1905A00016",
+      "register_id": "C2024C00554",
+      "compilation_number": "15",
+      "compilation_date": "2024-10-14",
+      "effective_from": "2024-10-14",
+      "effective_to": null,
+      "status_at_download": "in_force",
+      "commenced_unincorporated_amendments": false,
+      "source_page": "https://www.legislation.gov.au/C1905A00016/latest/downloads",
+      "volumes": [
+        {
+          "volume": 1,
+          "contents": "Complete compilation",
+          "docx": "raw/commerce-trade-descriptions-act-1905/commerce-trade-descriptions-act-1905-c2024c00554.docx",
+          "pdf": "raw/commerce-trade-descriptions-act-1905/commerce-trade-descriptions-act-1905-c2024c00554.pdf"
+        }
+      ]
+    },
+    {
+      "title": "Commerce (Trade Descriptions) Regulation 2016",
+      "title_id": "F2016L01907",
+      "register_id": "F2019C00187",
+      "compilation_number": "2",
+      "compilation_date": "2019-03-11",
+      "effective_from": "2019-03-11",
+      "effective_to": null,
+      "status_at_download": "in_force",
+      "commenced_unincorporated_amendments": false,
+      "source_page": "https://www.legislation.gov.au/F2016L01907/latest/downloads",
+      "volumes": [
+        {
+          "volume": 1,
+          "contents": "Complete compilation",
+          "docx": "raw/commerce-trade-descriptions-regulation-2016/commerce-trade-descriptions-regulation-2016-f2019c00187.docx",
+          "pdf": "raw/commerce-trade-descriptions-regulation-2016/commerce-trade-descriptions-regulation-2016-f2019c00187.pdf"
+        }
+      ]
+    },
+    {
+      "title": "Customs (Australian Trusted Trader Programme) Rule 2025",
+      "title_id": "F2025L01032",
+      "register_id": "F2025L01032",
+      "effective_from": "2025-09-03",
+      "effective_to": null,
+      "status_at_download": "in_force",
+      "commenced_unincorporated_amendments": false,
+      "source_page": "https://www.legislation.gov.au/F2025L01032/asmade/downloads",
+      "volumes": [
+        {
+          "volume": 1,
+          "contents": "Complete as-made instrument",
+          "docx": "raw/customs-australian-trusted-trader-programme-rule-2025/customs-australian-trusted-trader-programme-rule-2025-f2025l01032.docx",
+          "pdf": "raw/customs-australian-trusted-trader-programme-rule-2025/customs-australian-trusted-trader-programme-rule-2025-f2025l01032.pdf"
+        }
+      ]
+    },
+    {
+      "title": "Customs (International Obligations) Regulation 2015",
+      "title_id": "F2015L00373",
+      "register_id": "F2026C00301",
+      "compilation_number": "18",
+      "compilation_date": "2026-03-26",
+      "effective_from": "2026-03-26",
+      "effective_to": null,
+      "status_at_download": "in_force",
+      "commenced_unincorporated_amendments": false,
+      "source_page": "https://www.legislation.gov.au/F2015L00373/latest/downloads",
+      "volumes": [
+        {
+          "volume": 1,
+          "contents": "Complete compilation",
+          "docx": "raw/customs-international-obligations-regulation-2015/customs-international-obligations-regulation-2015-f2026c00301.docx",
+          "pdf": "raw/customs-international-obligations-regulation-2015/customs-international-obligations-regulation-2015-f2026c00301.pdf"
+        }
+      ]
+    },
+    {
+      "title": "Customs (Prohibited Exports) Regulations 1958",
+      "title_id": "F1996B03403",
+      "register_id": "F2026C00262",
+      "compilation_number": "115",
+      "compilation_date": "2026-03-26",
+      "effective_from": "2026-03-26",
+      "effective_to": null,
+      "status_at_download": "in_force",
+      "commenced_unincorporated_amendments": false,
+      "source_page": "https://www.legislation.gov.au/F1996B03403/latest/downloads",
+      "volumes": [
+        {
+          "volume": 1,
+          "contents": "Complete compilation",
+          "docx": "raw/customs-prohibited-exports-regulations-1958/customs-prohibited-exports-regulations-1958-f2026c00262.docx",
+          "pdf": "raw/customs-prohibited-exports-regulations-1958/customs-prohibited-exports-regulations-1958-f2026c00262.pdf"
+        }
+      ]
+    },
+    {
+      "title": "Customs (Prohibited Imports) Amendment (Sports Shooters and Other Measures) Regulations 2026",
+      "title_id": "F2026L00825",
+      "register_id": "F2026L00825",
+      "version": "as_made",
+      "relevant_commencement_date": "2026-07-13",
+      "relationship": "The whole instrument amended the Customs (Prohibited Imports) Regulations 1956 from 13 July 2026.",
+      "source_page": "https://www.legislation.gov.au/F2026L00825/asmade/downloads",
+      "volumes": [
+        {
+          "volume": 1,
+          "contents": "Complete as-made amending instrument",
+          "docx": "raw/customs-prohibited-imports-amendment-sports-shooters-and-other-measures-regulations-2026/customs-prohibited-imports-amendment-sports-shooters-and-other-measures-regulations-2026-f2026l00825.docx",
+          "pdf": "raw/customs-prohibited-imports-amendment-sports-shooters-and-other-measures-regulations-2026/customs-prohibited-imports-amendment-sports-shooters-and-other-measures-regulations-2026-f2026l00825.pdf"
+        }
+      ]
+    },
+    {
+      "title": "Customs (Prohibited Imports) Regulations 1956",
+      "title_id": "F1996B03651",
+      "register_id": "F2026C00277",
+      "compilation_number": "146",
+      "compilation_date": "2026-03-26",
+      "effective_from": "2026-03-26",
+      "effective_to": "2026-07-12",
+      "status_at_download": "in_force_with_commenced_unincorporated_amendment",
+      "commenced_unincorporated_amendments": true,
+      "source_page": "https://www.legislation.gov.au/F1996B03651/latest/downloads",
+      "unincorporated_amendment_register_ids": [
+        "F2026L00825"
+      ],
+      "volumes": [
+        {
+          "volume": 1,
+          "contents": "Complete compilation",
+          "docx": "raw/customs-prohibited-imports-regulations-1956/customs-prohibited-imports-regulations-1956-f2026c00277.docx",
+          "pdf": "raw/customs-prohibited-imports-regulations-1956/customs-prohibited-imports-regulations-1956-f2026c00277.pdf"
+        }
+      ]
+    },
+    {
+      "title": "Customs Tariff (Anti-Dumping) Act 1975",
+      "title_id": "C2004A00298",
+      "register_id": "C2016C00716",
+      "compilation_number": "13",
+      "compilation_date": "2016-07-01",
+      "effective_from": "2016-07-01",
+      "effective_to": null,
+      "status_at_download": "in_force",
+      "commenced_unincorporated_amendments": false,
+      "source_page": "https://www.legislation.gov.au/C2004A00298/latest/downloads",
+      "volumes": [
+        {
+          "volume": 1,
+          "contents": "Complete compilation",
+          "docx": "raw/customs-tariff-anti-dumping-act-1975/customs-tariff-anti-dumping-act-1975-c2016c00716.docx",
+          "pdf": "raw/customs-tariff-anti-dumping-act-1975/customs-tariff-anti-dumping-act-1975-c2016c00716.pdf"
+        }
+      ]
+    },
+    {
+      "title": "Customs Tariff (Anti-Dumping) Regulation 2013",
+      "title_id": "F2013L00891",
+      "register_id": "F2013L00891",
+      "effective_from": "2013-06-11",
+      "effective_to": null,
+      "status_at_download": "in_force",
+      "commenced_unincorporated_amendments": false,
+      "source_page": "https://www.legislation.gov.au/F2013L00891/asmade/downloads",
+      "volumes": [
+        {
+          "volume": 1,
+          "contents": "Complete as-made instrument",
+          "docx": "raw/customs-tariff-anti-dumping-regulation-2013/customs-tariff-anti-dumping-regulation-2013-f2013l00891.docx",
+          "pdf": "raw/customs-tariff-anti-dumping-regulation-2013/customs-tariff-anti-dumping-regulation-2013-f2013l00891.pdf"
+        }
+      ]
+    },
+    {
+      "title": "Customs Tariff Regulations 2004",
+      "title_id": "F2004B00318",
+      "register_id": "F2023C00012",
+      "compilation_number": "10",
+      "compilation_date": "2022-12-29",
+      "effective_from": "2022-12-29",
+      "effective_to": null,
+      "status_at_download": "in_force",
+      "commenced_unincorporated_amendments": false,
+      "source_page": "https://www.legislation.gov.au/F2004B00318/latest/downloads",
+      "volumes": [
+        {
+          "volume": 1,
+          "contents": "Complete compilation",
+          "docx": "raw/customs-tariff-regulations-2004/customs-tariff-regulations-2004-f2023c00012.docx",
+          "pdf": "raw/customs-tariff-regulations-2004/customs-tariff-regulations-2004-f2023c00012.pdf"
+        }
+      ]
+    },
+    {
+      "title": "Defence and Strategic Goods List 2024",
+      "title_id": "F2024L01024",
+      "register_id": "F2024L01024",
+      "effective_from": "2024-08-16",
+      "effective_to": null,
+      "status_at_download": "in_force",
+      "commenced_unincorporated_amendments": false,
+      "source_page": "https://www.legislation.gov.au/F2024L01024/asmade/downloads",
+      "volumes": [
+        {
+          "volume": 1,
+          "contents": "Complete as-made instrument",
+          "docx": "raw/defence-and-strategic-goods-list-2024/defence-and-strategic-goods-list-2024-f2024l01024.docx",
+          "pdf": "raw/defence-and-strategic-goods-list-2024/defence-and-strategic-goods-list-2024-f2024l01024.pdf"
+        }
+      ]
+    },
+    {
+      "title": "Defence Trade Controls Act 2012",
+      "title_id": "C2012A00153",
+      "register_id": "C2024C00463",
+      "compilation_number": "9",
+      "compilation_date": "2024-10-14",
+      "effective_from": "2024-10-14",
+      "effective_to": null,
+      "status_at_download": "in_force",
+      "commenced_unincorporated_amendments": false,
+      "source_page": "https://www.legislation.gov.au/C2012A00153/latest/downloads",
+      "volumes": [
+        {
+          "volume": 1,
+          "contents": "Complete compilation",
+          "docx": "raw/defence-trade-controls-act-2012/defence-trade-controls-act-2012-c2024c00463.docx",
+          "pdf": "raw/defence-trade-controls-act-2012/defence-trade-controls-act-2012-c2024c00463.pdf"
+        }
+      ]
+    },
+    {
+      "title": "Defence Trade Controls Regulation 2013",
+      "title_id": "F2013L00902",
+      "register_id": "F2024C01038",
+      "compilation_number": "5",
+      "compilation_date": "2024-10-14",
+      "effective_from": "2024-10-14",
+      "effective_to": null,
+      "status_at_download": "in_force",
+      "commenced_unincorporated_amendments": false,
+      "source_page": "https://www.legislation.gov.au/F2013L00902/latest/downloads",
+      "volumes": [
+        {
+          "volume": 1,
+          "contents": "Complete compilation",
+          "docx": "raw/defence-trade-controls-regulation-2013/defence-trade-controls-regulation-2013-f2024c01038.docx",
+          "pdf": "raw/defence-trade-controls-regulation-2013/defence-trade-controls-regulation-2013-f2024c01038.pdf"
+        }
+      ]
+    },
+    {
+      "title": "Excise Act 1901",
+      "title_id": "C1901A00009",
+      "register_id": "C2026C00123",
+      "compilation_number": "68",
+      "compilation_date": "2026-03-28",
+      "effective_from": "2026-03-28",
+      "effective_to": null,
+      "status_at_download": "in_force",
+      "commenced_unincorporated_amendments": false,
+      "source_page": "https://www.legislation.gov.au/C1901A00009/latest/downloads",
+      "volumes": [
+        {
+          "volume": 1,
+          "contents": "Complete compilation",
+          "docx": "raw/excise-act-1901/excise-act-1901-c2026c00123.docx",
+          "pdf": "raw/excise-act-1901/excise-act-1901-c2026c00123.pdf"
+        }
+      ]
+    },
+    {
+      "title": "Excise Regulation 2015",
+      "title_id": "F2015L00355",
+      "register_id": "F2025C01171",
+      "compilation_number": "6",
+      "compilation_date": "2025-11-29",
+      "effective_from": "2025-11-29",
+      "effective_to": null,
+      "status_at_download": "in_force",
+      "commenced_unincorporated_amendments": false,
+      "source_page": "https://www.legislation.gov.au/F2015L00355/latest/downloads",
+      "volumes": [
+        {
+          "volume": 1,
+          "contents": "Complete compilation",
+          "docx": "raw/excise-regulation-2015/excise-regulation-2015-f2025c01171.docx",
+          "pdf": "raw/excise-regulation-2015/excise-regulation-2015-f2025c01171.pdf"
+        }
+      ]
+    },
+    {
+      "title": "Excise Tariff Act 1921",
+      "title_id": "C1921A00026",
+      "register_id": "C2026C00148",
+      "compilation_number": "57",
+      "compilation_date": "2026-04-01",
+      "effective_from": "2026-04-01",
+      "effective_to": "2026-06-30",
+      "status_at_download": "in_force_with_commenced_unincorporated_amendment",
+      "commenced_unincorporated_amendments": true,
+      "source_page": "https://www.legislation.gov.au/C1921A00026/latest/downloads",
+      "unincorporated_amendment_register_ids": [
+        "C2026A00059"
+      ],
+      "volumes": [
+        {
+          "volume": 1,
+          "contents": "Complete compilation",
+          "docx": "raw/excise-tariff-act-1921/excise-tariff-act-1921-c2026c00148.docx",
+          "pdf": "raw/excise-tariff-act-1921/excise-tariff-act-1921-c2026c00148.pdf"
+        }
+      ]
+    },
+    {
+      "title": "Export Control Act 2020",
+      "title_id": "C2020A00012",
+      "register_id": "C2026C00221",
+      "compilation_number": "10",
+      "compilation_date": "2026-05-21",
+      "effective_from": "2026-05-21",
+      "effective_to": null,
+      "status_at_download": "in_force",
+      "commenced_unincorporated_amendments": false,
+      "source_page": "https://www.legislation.gov.au/C2020A00012/latest/downloads",
+      "volumes": [
+        {
+          "volume": 1,
+          "contents": "Complete compilation",
+          "docx": "raw/export-control-act-2020/export-control-act-2020-c2026c00221.docx",
+          "pdf": "raw/export-control-act-2020/export-control-act-2020-c2026c00221.pdf"
+        }
+      ]
+    },
+    {
+      "title": "Federal Court of Australia Act 1976",
+      "title_id": "C2004A01586",
+      "register_id": "C2024C00819",
+      "compilation_number": "59",
+      "compilation_date": "2024-12-11",
+      "effective_from": "2024-12-11",
+      "effective_to": null,
+      "status_at_download": "in_force",
+      "commenced_unincorporated_amendments": false,
+      "source_page": "https://www.legislation.gov.au/C2004A01586/latest/downloads",
+      "volumes": [
+        {
+          "volume": 1,
+          "contents": "Complete compilation",
+          "docx": "raw/federal-court-of-australia-act-1976/federal-court-of-australia-act-1976-c2024c00819.docx",
+          "pdf": "raw/federal-court-of-australia-act-1976/federal-court-of-australia-act-1976-c2024c00819.pdf"
+        }
+      ]
+    },
+    {
+      "title": "Federal Court Rules 2011",
+      "title_id": "F2011L01551",
+      "register_id": "F2026C00512",
+      "compilation_number": "11",
+      "compilation_date": "2026-06-11",
+      "effective_from": "2026-06-11",
+      "effective_to": null,
+      "status_at_download": "in_force",
+      "commenced_unincorporated_amendments": false,
+      "source_page": "https://www.legislation.gov.au/F2011L01551/latest/downloads",
+      "volumes": [
+        {
+          "volume": 1,
+          "contents": "Complete compilation",
+          "docx": "raw/federal-court-rules-2011/federal-court-rules-2011-f2026c00512.docx",
+          "pdf": "raw/federal-court-rules-2011/federal-court-rules-2011-f2026c00512.pdf"
+        }
+      ]
+    },
+    {
+      "title": "Imported Food Control Act 1992",
+      "title_id": "C2004A04512",
+      "register_id": "C2024C00526",
+      "compilation_number": "29",
+      "compilation_date": "2024-10-14",
+      "effective_from": "2024-10-14",
+      "effective_to": null,
+      "status_at_download": "in_force",
+      "commenced_unincorporated_amendments": false,
+      "source_page": "https://www.legislation.gov.au/C2004A04512/latest/downloads",
+      "volumes": [
+        {
+          "volume": 1,
+          "contents": "Complete compilation",
+          "docx": "raw/imported-food-control-act-1992/imported-food-control-act-1992-c2024c00526.docx",
+          "pdf": "raw/imported-food-control-act-1992/imported-food-control-act-1992-c2024c00526.pdf"
+        }
+      ]
+    },
+    {
+      "title": "Imported Food Control Order 2019",
+      "title_id": "F2019L01233",
+      "register_id": "F2026C00224",
+      "compilation_number": "6",
+      "compilation_date": "2026-02-28",
+      "effective_from": "2026-02-28",
+      "effective_to": null,
+      "status_at_download": "in_force",
+      "commenced_unincorporated_amendments": false,
+      "source_page": "https://www.legislation.gov.au/F2019L01233/latest/downloads",
+      "volumes": [
+        {
+          "volume": 1,
+          "contents": "Complete compilation",
+          "docx": "raw/imported-food-control-order-2019/imported-food-control-order-2019-f2026c00224.docx",
+          "pdf": "raw/imported-food-control-order-2019/imported-food-control-order-2019-f2026c00224.pdf"
+        }
+      ]
+    },
+    {
+      "title": "Imported Food Control Regulations 2019",
+      "title_id": "F2019L01006",
+      "register_id": "F2023C00578",
+      "compilation_number": "1",
+      "compilation_date": "2023-07-01",
+      "effective_from": "2023-07-01",
+      "effective_to": null,
+      "status_at_download": "in_force",
+      "commenced_unincorporated_amendments": false,
+      "source_page": "https://www.legislation.gov.au/F2019L01006/latest/downloads",
+      "volumes": [
+        {
+          "volume": 1,
+          "contents": "Complete compilation",
+          "docx": "raw/imported-food-control-regulations-2019/imported-food-control-regulations-2019-f2023c00578.docx",
+          "pdf": "raw/imported-food-control-regulations-2019/imported-food-control-regulations-2019-f2023c00578.pdf"
+        }
+      ]
+    },
+    {
+      "title": "Judiciary Act 1903",
+      "title_id": "C1903A00006",
+      "register_id": "C2024C00864",
+      "compilation_number": "51",
+      "compilation_date": "2024-12-11",
+      "effective_from": "2024-12-11",
+      "effective_to": null,
+      "status_at_download": "in_force",
+      "commenced_unincorporated_amendments": false,
+      "source_page": "https://www.legislation.gov.au/C1903A00006/latest/downloads",
+      "volumes": [
+        {
+          "volume": 1,
+          "contents": "Complete compilation",
+          "docx": "raw/judiciary-act-1903/judiciary-act-1903-c2024c00864.docx",
+          "pdf": "raw/judiciary-act-1903/judiciary-act-1903-c2024c00864.pdf"
+        }
+      ]
+    },
+    {
+      "title": "Treasury Laws Amendment (Payday Superannuation) Act 2025",
+      "title_id": "C2025A00057",
+      "register_id": "C2025A00057",
+      "version": "as_made",
+      "act_number": "57 of 2025",
+      "relevant_commencement_date": "2026-07-01",
+      "relationship": "Schedule 1 item 65 amended the Administrative Decisions (Judicial Review) Act 1977 from 1 July 2026.",
+      "source_page": "https://www.legislation.gov.au/C2025A00057/asmade/downloads",
+      "volumes": [
+        {
+          "volume": 1,
+          "contents": "Complete as-made Act; Schedule 1 item 65 is relevant to the Administrative Decisions (Judicial Review) Act 1977",
+          "docx": "raw/treasury-laws-amendment-payday-superannuation-act-2025/treasury-laws-amendment-payday-superannuation-act-2025-c2025a00057.docx",
+          "pdf": "raw/treasury-laws-amendment-payday-superannuation-act-2025/treasury-laws-amendment-payday-superannuation-act-2025-c2025a00057.pdf"
+        }
+      ]
     }
   ]
 }

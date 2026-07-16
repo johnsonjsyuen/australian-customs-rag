@@ -166,6 +166,29 @@ describe("research conversation workspace", () => {
     expect(screen.getByRole("button", { name: /Authorities to deal/ })).toHaveAttribute("aria-current", "page");
   });
 
+  it("shows a fallback for a blank completed assistant response", async () => {
+    const api = new FakeApi();
+    api.messages.set(conversation.id, [message({ content: "   " })]);
+
+    renderApp(api);
+
+    expect(await screen.findByText("No response — I couldn’t answer this.")).toBeVisible();
+  });
+
+  it("surfaces the real error for a failed blank assistant response", async () => {
+    const api = new FakeApi();
+    api.messages.set(conversation.id, [message({
+      content: "",
+      failed: true,
+      structured_payload: { error: "Codex authentication failed" },
+    })]);
+
+    renderApp(api);
+
+    expect(await screen.findByText("Codex authentication failed")).toBeVisible();
+    expect(screen.queryByText("No response — I couldn’t answer this.")).not.toBeInTheDocument();
+  });
+
   it("defaults a new conversation to the local calendar date without using UTC conversion", async () => {
     const api = new FakeApi();
     api.conversations = [{ ...conversation, last_as_of: null }];

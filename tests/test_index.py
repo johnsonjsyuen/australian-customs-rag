@@ -18,6 +18,7 @@ from customs_rag.index import (
     RankedChunk,
     SearchFilters,
     StaleIndexError,
+    _qdrant_filter,
     calculate_corpus_checksum,
     make_index_metadata,
 )
@@ -148,6 +149,26 @@ def test_public_store_contracts_are_stable() -> None:
     assert filters.title_ids == ["C1901A00006"]
     assert ranked == RankedChunk("chunk-1", 0.75)
     assert isinstance(FakeStore(), HybridStore)
+
+
+@pytest.mark.parametrize("title_ids", [(), ("", "   ")])
+def test_effective_date_scope_requires_a_non_blank_title_id(
+    title_ids: tuple[str, ...],
+) -> None:
+    with pytest.raises(ValueError, match="title_ids"):
+        EffectiveDateScope(title_ids, date(2026, 7, 1))
+
+
+def test_qdrant_filter_rejects_overlay_scopes_without_primary_as_of() -> None:
+    filters = SearchFilters(
+        title_ids=["C2004A04997"],
+        effective_date_scopes=(
+            EffectiveDateScope(("C2026A00059",), date(2026, 7, 1)),
+        ),
+    )
+
+    with pytest.raises(ValueError, match="as_of"):
+        _qdrant_filter(filters)
 
 
 def test_checksum_and_metadata_are_deterministic(
@@ -525,29 +546,36 @@ def test_real_embedded_qdrant_combines_current_and_effective_date_scopes(
     settings: Settings,
 ) -> None:
     commencement = date(2026, 7, 1)
+    customs_title = "C1901A00006"
     tariff_title = "C2004A04997"
     amendment_title = "C2026A00059"
     records = [
         _record(
-            title_id=tariff_title,
+            title_id=customs_title,
             provision="1",
+            text="petrol authority currently in force",
+            effective_from=date(2026, 6, 1),
+        ),
+        _record(
+            title_id=customs_title,
+            provision="2",
+            text="petrol authority no longer in force",
+            effective_from=date(2026, 4, 1),
+            effective_to=date(2026, 6, 30),
+        ),
+        _record(
+            title_id=tariff_title,
+            provision="3",
             text="petrol duty in compilation C98",
             effective_from=date(2026, 4, 1),
             effective_to=date(2026, 6, 30),
         ),
         _record(
             title_id=amendment_title,
-            provision="2",
+            provision="4",
             text="petrol duty amendment",
             effective_from=commencement,
             instrument_kind="amending_act",
-        ),
-        _record(
-            title_id="EXPIRED-OTHER",
-            provision="3",
-            text="unrelated expired record",
-            effective_from=date(2026, 4, 1),
-            effective_to=date(2026, 6, 30),
         ),
     ]
     _write_records(settings.normalized_path, records)
@@ -561,7 +589,7 @@ def test_real_embedded_qdrant_combines_current_and_effective_date_scopes(
     hits = store.search(
         "petrol duty",
         SearchFilters(
-            title_ids=[tariff_title],
+            title_ids=[customs_title, tariff_title],
             as_of=commencement,
             effective_date_scopes=(
                 EffectiveDateScope((tariff_title,), date(2026, 6, 30)),
@@ -573,8 +601,9 @@ def test_real_embedded_qdrant_combines_current_and_effective_date_scopes(
     store.close()
 
     assert {hit.chunk_id for hit in hits} == {
-        f"{tariff_title}:1:v1:c1",
-        f"{amendment_title}:2:v1:c1",
+        f"{customs_title}:1:v1:c1",
+        f"{tariff_title}:3:v1:c1",
+        f"{amendment_title}:4:v1:c1",
     }
 
 

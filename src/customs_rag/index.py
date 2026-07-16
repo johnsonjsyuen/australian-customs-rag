@@ -41,6 +41,10 @@ class EffectiveDateScope:
     title_ids: tuple[str, ...]
     as_of: date
 
+    def __post_init__(self) -> None:
+        if not any(title_id.strip() for title_id in self.title_ids):
+            raise ValueError("effective date scope title_ids must not be empty")
+
 
 @dataclass(frozen=True)
 class SearchFilters:
@@ -718,6 +722,8 @@ def _point_for(record: ProvisionRecord, embedding: HybridEmbedding) -> _VectorPo
 
 
 def _qdrant_filter(filters: SearchFilters) -> _QdrantModel | None:
+    if filters.effective_date_scopes and filters.as_of is None:
+        raise ValueError("effective_date_scopes require a primary as_of date")
     must: list[object] = []
     if filters.operative_only:
         must.append(

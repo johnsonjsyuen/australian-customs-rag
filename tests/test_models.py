@@ -118,6 +118,23 @@ def test_record_rejects_blank_identity_and_invalid_chunk_range() -> None:
         ProvisionRecord.from_text(**common, chunk_index=2, chunk_count=1)
 
 
+def test_record_id_uses_normalized_identity_fields() -> None:
+    record = ProvisionRecord.from_text(
+        title=" Customs Act 1901 ",
+        title_id=" C1901A00006 ",
+        register_id=" C2026C00161 ",
+        volume=1,
+        provision=" 71AAAI ",
+        heading="Authority to deal",
+        source_text="Text",
+        effective_from=date(2026, 3, 28),
+    )
+
+    assert record.title_id == "C1901A00006"
+    assert record.provision == "71AAAI"
+    assert record.chunk_id == "C1901A00006:71aaai:v1:c1"
+
+
 def test_enriched_citation_rejects_inverted_pdf_pages() -> None:
     with pytest.raises(ValueError, match="pdf_page_end"):
         EnrichedCitation(

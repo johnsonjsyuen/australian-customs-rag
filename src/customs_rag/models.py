@@ -101,12 +101,18 @@ class ProvisionRecord(ContractModel):
         chunk_index: int = 1,
         chunk_count: int = 1,
     ) -> Self:
-        provision_slug = re.sub(r"[^0-9a-z.]+", "-", provision.casefold()).strip("-")
+        normalized_title = title.strip()
+        normalized_title_id = title_id.strip()
+        normalized_register_id = register_id.strip()
+        normalized_provision = provision.strip()
+        provision_slug = re.sub(
+            r"[^0-9a-z.]+", "-", normalized_provision.casefold()
+        ).strip("-")
         if not provision_slug:
             provision_slug = "document"
-        chunk_id = f"{title_id}:{provision_slug}:v{volume}:c{chunk_index}"
+        chunk_id = f"{normalized_title_id}:{provision_slug}:v{volume}:c{chunk_index}"
         label = cls._provision_label(instrument_kind, record_kind)
-        prefix_parts = [f"{title} — {label} {provision}"]
+        prefix_parts = [f"{normalized_title} — {label} {normalized_provision}"]
         if heading:
             prefix_parts.append(heading)
         hierarchy = [part, division, subdivision, schedule, chapter]
@@ -115,9 +121,9 @@ class ProvisionRecord(ContractModel):
         text = f"{prefix}\n{source_text.strip()}" if source_text.strip() else prefix
         return cls(
             chunk_id=chunk_id,
-            title=title,
-            title_id=title_id,
-            register_id=register_id,
+            title=normalized_title,
+            title_id=normalized_title_id,
+            register_id=normalized_register_id,
             compilation_number=compilation_number,
             compilation_date=compilation_date,
             effective_from=effective_from,
@@ -133,7 +139,7 @@ class ProvisionRecord(ContractModel):
             subdivision=subdivision,
             schedule=schedule,
             chapter=chapter,
-            provision=provision,
+            provision=normalized_provision,
             heading=heading,
             parent_provision=parent_provision,
             record_kind=record_kind,

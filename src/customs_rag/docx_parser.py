@@ -59,6 +59,18 @@ class _PendingRecord:
     operative: bool = True
     units: list[str] = field(default_factory=list)
     defined_terms: list[str] = field(default_factory=list)
+    deferred: bool = False
+
+
+_StructuralKey = tuple[
+    str,
+    RecordKind,
+    str | None,
+    str | None,
+    str | None,
+    str | None,
+    str | None,
+]
 
 
 def iter_body_content(document: DocumentObject) -> Iterator[Paragraph | Table]:
@@ -89,19 +101,23 @@ class DocxParser:
         records: list[ProvisionRecord] = []
         hierarchy = _Hierarchy()
         pending: _PendingRecord | None = None
+        deferred_structural: dict[_StructuralKey, _PendingRecord] = {}
         started = False
         in_endnotes = False
 
         def flush() -> None:
             nonlocal pending
             if pending is not None:
-                records.extend(self._render(pending, source))
+                if not pending.deferred:
+                    records.extend(self._render(pending, source))
                 pending = None
 
         def ensure_pending() -> _PendingRecord:
             nonlocal pending
             if pending is None:
-                pending = _orphan_record(hierarchy, source, in_endnotes)
+                candidate = _orphan_record(hierarchy, source, in_endnotes)
+                key = _structural_key(candidate)
+                pending = deferred_structural.setdefault(key, candidate)
             return pending
 
         for element in iter_body_content(document):
@@ -239,6 +255,8 @@ class DocxParser:
                 ensure_pending().units.append(" | ".join(cells))
 
         flush()
+        for structural in deferred_structural.values():
+            records.extend(self._render(structural, source))
         return records
 
     def _render(
@@ -260,6 +278,9 @@ class DocxParser:
                 source_docx=source.source_docx,
                 source_pdf=source.source_pdf,
                 source_url=source.source_url,
+                unincorporated_amendment_register_ids=(
+                    source.unincorporated_amendment_register_ids
+                ),
                 instrument_kind=source.instrument_kind,
                 amendment_status=source.amendment_status,
                 part=pending.hierarchy.part,
@@ -418,6 +439,7 @@ def _orphan_record(
             hierarchy=hierarchy.copy(),
             record_kind="endnote",
             operative=False,
+            deferred=True,
         )
     hierarchy_values = [
         (hierarchy.schedule, "Schedule"),
@@ -443,6 +465,20 @@ def _orphan_record(
         provision=" ".join(components) if components else "document",
         heading=heading,
         hierarchy=hierarchy.copy(),
+        deferred=True,
+    )
+
+
+def _structural_key(pending: _PendingRecord) -> _StructuralKey:
+    hierarchy = pending.hierarchy
+    return (
+        pending.provision,
+        pending.record_kind,
+        hierarchy.part,
+        hierarchy.division,
+        hierarchy.subdivision,
+        hierarchy.schedule,
+        hierarchy.chapter,
     )
 
 

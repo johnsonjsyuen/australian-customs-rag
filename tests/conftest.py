@@ -217,18 +217,33 @@ def tariff_schedule_docx(tmp_path: Path) -> Path:
     _add_styles(document, "LongT", "ActHead 1")
     document.add_paragraph("An Act relating to duties of customs", style="LongT")
     document.add_paragraph("Schedule 4—Concessional rates of duty", style="ActHead 1")
+    document.add_paragraph("Note: See sections 15 and 18.")
 
-    table = document.add_table(rows=4, cols=3)
+    table = document.add_table(rows=3, cols=3)
     table.rows[0].cells[0].text = "Goods of a scientific kind"
     table.rows[0].cells[0].merge(table.rows[0].cells[2])
     headers = ["Item", "Description of goods", "Rate of duty"]
     for cell, value in zip(table.rows[1].cells, headers, strict=True):
         cell.text = value
-    rows = [
-        ["1", "Scientific instruments prescribed by by-law", "Free"],
-        ["1000", "A later concessional item", "5%"],
-    ]
-    for row, values in zip(table.rows[2:], rows, strict=True):
+    for row, values in zip(
+        table.rows[2:],
+        [["1", "Scientific instruments prescribed by by-law", "Free"]],
+        strict=True,
+    ):
+        for cell, value in zip(row.cells, values, strict=True):
+            cell.text = value
+
+    document.add_paragraph("Note: Scientific instruments is defined in section 3.")
+    later = document.add_table(rows=3, cols=3)
+    later.rows[0].cells[0].text = "Other concessional goods"
+    later.rows[0].cells[0].merge(later.rows[0].cells[2])
+    for cell, value in zip(later.rows[1].cells, headers, strict=True):
+        cell.text = value
+    for row, values in zip(
+        later.rows[2:],
+        [["1000", "A later concessional item", "5%"]],
+        strict=True,
+    ):
         for cell, value in zip(row.cells, values, strict=True):
             cell.text = value
     document.save(path)

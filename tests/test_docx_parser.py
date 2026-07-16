@@ -172,3 +172,17 @@ def test_parser_emits_qualified_items_from_non_classification_schedules(
     assert "Item | Description of goods | Rate of duty" in items[0].text
     assert "Free" in items[0].text
     assert "Scientific instruments" not in items[1].text
+
+
+def test_parser_coalesces_schedule_notes_separated_by_tariff_tables(
+    tariff_schedule_docx, tariff_schedule_source: SourceVersion
+) -> None:
+    records = DocxParser().parse(tariff_schedule_docx, tariff_schedule_source)
+    schedule_records = [
+        record for record in records if record.provision == "Schedule 4"
+    ]
+
+    assert len(schedule_records) == 1
+    assert "See sections 15 and 18" in schedule_records[0].text
+    assert "Scientific instruments is defined" in schedule_records[0].text
+    assert len({record.chunk_id for record in records}) == len(records)

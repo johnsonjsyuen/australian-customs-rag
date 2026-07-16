@@ -14,6 +14,12 @@ AmendmentStatus = Literal["incorporated", "unincorporated", "not_applicable"]
 NonEmptyStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
+def source_id_for(register_id: str, volume: int) -> str:
+    """Return the stable identifier shared by ingestion, citations, and sources."""
+
+    return f"{register_id.strip().casefold()}-v{volume}"
+
+
 class ContractModel(BaseModel):
     """Fail fast when normalized artifacts drift from their declared schema."""
 
@@ -36,6 +42,9 @@ class ProvisionRecord(ContractModel):
     source_docx: str | None = None
     source_pdf: str | None = None
     source_url: str | None = None
+    unincorporated_amendment_register_ids: list[NonEmptyStr] = Field(
+        default_factory=list
+    )
     instrument_kind: InstrumentKind = "act"
     part: str | None = None
     division: str | None = None
@@ -87,6 +96,7 @@ class ProvisionRecord(ContractModel):
         source_docx: str | None = None,
         source_pdf: str | None = None,
         source_url: str | None = None,
+        unincorporated_amendment_register_ids: list[str] | None = None,
         instrument_kind: InstrumentKind = "act",
         part: str | None = None,
         division: str | None = None,
@@ -133,6 +143,9 @@ class ProvisionRecord(ContractModel):
             source_docx=source_docx,
             source_pdf=source_pdf,
             source_url=source_url,
+            unincorporated_amendment_register_ids=list(
+                unincorporated_amendment_register_ids or []
+            ),
             instrument_kind=instrument_kind,
             part=part,
             division=division,
@@ -203,6 +216,9 @@ class SourceVersion(ContractModel):
     source_url: NonEmptyStr
     docx_url: str | None = None
     pdf_url: str | None = None
+    unincorporated_amendment_register_ids: list[NonEmptyStr] = Field(
+        default_factory=list
+    )
     instrument_kind: InstrumentKind
     amendment_status: AmendmentStatus = "not_applicable"
 

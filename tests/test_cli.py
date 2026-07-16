@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from click import unstyle
 from typer.main import get_command
 from typer.testing import CliRunner
 
@@ -269,7 +270,7 @@ def test_cli_validation_errors_use_stderr_without_machine_stdout(
 
     assert result.exit_code != 0
     assert result.stdout == ""
-    assert expected.casefold() in result.stderr.casefold()
+    assert expected.casefold() in unstyle(result.stderr).casefold()
 
 
 def test_build_runs_ingest_then_index_and_owner_error_is_only_on_stderr(

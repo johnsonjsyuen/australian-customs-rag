@@ -48,7 +48,8 @@ def test_real_corpus_has_expected_law_versions_and_pdf_coverage() -> None:
     assert airport
     assert [record.chunk_id for record in petrol] == ["F2015L00375:4:v1:c1"]
     assert "petrol includes:" in petrol[0].text.casefold()
-    assert len(repository.records) == 16_673
+    assert len(repository.records) == 22_685
+    assert len(sources) == 55
     assert len({record.chunk_id for record in repository.records}) == len(repository.records)
     assert any(source.instrument_kind == "regulation" for source in sources)
     assert any(source.instrument_kind == "amending_act" for source in sources)

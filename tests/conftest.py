@@ -166,6 +166,41 @@ def hierarchy_only_docx(tmp_path: Path) -> Path:
 
 
 @pytest.fixture
+def hyphenated_hierarchy_docx(tmp_path: Path) -> Path:
+    path = tmp_path / "hyphenated-hierarchy.docx"
+    document = Document()
+    _add_styles(document, "LongT", "ActHead 1")
+    document.add_paragraph("An Act relating to taxation", style="LongT")
+    document.add_paragraph(
+        "Part 4-1—Special rules for entities", style="ActHead 1"
+    )
+    document.add_paragraph("Note: This Part contains entity rules.")
+    document.add_paragraph(
+        "Part 4-2—Special rules for supplies", style="ActHead 1"
+    )
+    document.add_paragraph("Note: This Part contains supply rules.")
+    document.save(path)
+    return path
+
+
+@pytest.fixture
+def multipart_schedule_docx(tmp_path: Path) -> Path:
+    path = tmp_path / "multipart-schedule.docx"
+    document = Document()
+    _add_styles(document, "LongT", "ActHead 1", "ActHead 2", "ActHead 5")
+    document.add_paragraph("An Act relating to imports", style="LongT")
+    document.add_paragraph("Schedule 13—Import requirements", style="ActHead 1")
+    document.add_paragraph("Part 1—Tests", style="ActHead 2")
+    document.add_paragraph("1 Official purposes test", style="ActHead 5")
+    document.add_paragraph("The first test applies.")
+    document.add_paragraph("Part 2—Conditions", style="ActHead 2")
+    document.add_paragraph("1 Official purposes condition", style="ActHead 5")
+    document.add_paragraph("The first condition applies.")
+    document.save(path)
+    return path
+
+
+@pytest.fixture
 def tariff_docx(tmp_path: Path) -> Path:
     path = tmp_path / "customs-tariff.docx"
     document = Document()

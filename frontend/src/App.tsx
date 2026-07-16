@@ -30,7 +30,6 @@ interface TurnView {
   warnings: string[];
   status: string;
   error: string | null;
-  researchDate: string | null;
 }
 
 interface ConversationSnapshot {
@@ -61,7 +60,6 @@ const EMPTY_TURN_VIEW: TurnView = {
   warnings: [],
   status: "",
   error: null,
-  researchDate: null,
 };
 
 export function App({
@@ -216,7 +214,7 @@ export function App({
     }
   }
 
-  async function sendQuestion(question: string, asOf: string) {
+  async function sendQuestion(question: string) {
     if (!routeConversationId || turnViews[routeConversationId]?.active) return;
     updateTurnView(routeConversationId, () => ({
       ...EMPTY_TURN_VIEW,
@@ -238,11 +236,7 @@ export function App({
     setMessages((current) => [...current, optimistic]);
 
     try {
-      const turn = await api.createTurn(routeConversationId, question, asOf);
-      updateTurnView(routeConversationId, (current) => ({
-        ...current,
-        researchDate: turn.as_of,
-      }));
+      const turn = await api.createTurn(routeConversationId, question);
       subscribeToTurn(turn.id, routeConversationId);
       await refreshConversations();
     } catch (error) {
@@ -275,9 +269,6 @@ export function App({
         updateTurnView(conversationId, (current) => current.id === turnId
           ? {
               ...current,
-              researchDate: typeof event.data.as_of === "string"
-                ? event.data.as_of
-                : current.researchDate,
               status: hits ? `Searching legislation · ${hits} relevant sources found` : "Searching legislation…",
             }
           : current);
@@ -400,7 +391,6 @@ export function App({
     updateTurnView(selected.id, () => ({
       ...EMPTY_TURN_VIEW,
       active: true,
-      researchDate: selected.last_as_of,
       status: "Reconnecting to the active research turn…",
     }));
     subscribeToTurn(selected.last_turn_id, selected.id);
@@ -507,7 +497,6 @@ export function App({
             warnings={selectedTurnView.warnings}
             status={selectedTurnView.status}
             error={selectedTurnView.error}
-            activeResearchDate={selectedTurnView.researchDate}
             lastEventId={selectedTurnView.lastEventId}
             selectedCitation={selectedCitation}
             onSelectConversation={(id) => navigate(`/research/${encodeURIComponent(id)}`)}

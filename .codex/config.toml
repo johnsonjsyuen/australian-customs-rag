@@ -1,0 +1,4 @@
+[mcp_servers.customs_law]
+command = "uv"
+args = ["run", "--project", ".", "customs-rag-mcp"]
+required = true

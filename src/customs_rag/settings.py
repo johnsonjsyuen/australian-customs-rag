@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Self
 
 
 @dataclass(frozen=True)
@@ -25,7 +26,7 @@ class Settings:
     codex_concurrency: int = 2
 
     @classmethod
-    def from_root(cls, root: Path) -> Settings:
+    def from_root(cls, root: Path) -> Self:
         resolved = root.resolve()
         return cls(
             root=resolved,

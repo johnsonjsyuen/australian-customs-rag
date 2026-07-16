@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from customs_rag.models import ProvisionRecord
+from customs_rag.models import EnrichedCitation, ProvisionRecord, SearchHit
 from customs_rag.settings import Settings
 
 
@@ -80,3 +80,72 @@ def test_settings_are_resolved_from_root(tmp_path: Path) -> None:
     assert settings.sparse_model == "Qdrant/bm25"
     assert settings.context_limit == 40_000
     assert settings.codex_concurrency == 2
+
+
+def test_normalized_contracts_reject_unknown_fields() -> None:
+    record = ProvisionRecord.from_text(
+        title="Customs Act 1901",
+        title_id="C1901A00006",
+        register_id="C2026C00161",
+        volume=1,
+        provision="1",
+        heading="Short title",
+        source_text="Text",
+        effective_from=date(2026, 3, 28),
+    )
+
+    with pytest.raises(ValueError, match="unexpected_field"):
+        ProvisionRecord.model_validate(
+            {**record.model_dump(), "unexpected_field": "schema drift"}
+        )
+
+
+def test_record_rejects_blank_identity_and_invalid_chunk_range() -> None:
+    common = {
+        "title": "Customs Act 1901",
+        "title_id": "C1901A00006",
+        "register_id": "C2026C00161",
+        "volume": 1,
+        "provision": "1",
+        "heading": "Short title",
+        "source_text": "Text",
+        "effective_from": date(2026, 3, 28),
+    }
+
+    with pytest.raises(ValueError, match="title_id"):
+        ProvisionRecord.from_text(**{**common, "title_id": ""})
+    with pytest.raises(ValueError, match="chunk_index"):
+        ProvisionRecord.from_text(**common, chunk_index=2, chunk_count=1)
+
+
+def test_enriched_citation_rejects_inverted_pdf_pages() -> None:
+    with pytest.raises(ValueError, match="pdf_page_end"):
+        EnrichedCitation(
+            chunk_id="C1901A00006:71aaai:v1:c1",
+            label="Customs Act 1901 s 71AAAI",
+            quote="The Collector may grant an authority.",
+            title="Customs Act 1901",
+            title_id="C1901A00006",
+            register_id="C2026C00161",
+            effective_from=date(2026, 3, 28),
+            source_id="customs-act-1901-v1",
+            source_pdf="raw/customs-act-1901/volume-1.pdf",
+            pdf_page_start=5,
+            pdf_page_end=4,
+        )
+
+
+def test_search_hit_rejects_non_finite_score() -> None:
+    record = ProvisionRecord.from_text(
+        title="Customs Act 1901",
+        title_id="C1901A00006",
+        register_id="C2026C00161",
+        volume=1,
+        provision="1",
+        heading="Short title",
+        source_text="Text",
+        effective_from=date(2026, 3, 28),
+    )
+
+    with pytest.raises(ValueError, match="score"):
+        SearchHit(record=record, score=float("nan"))

@@ -4,22 +4,29 @@ from __future__ import annotations
 
 import re
 from datetime import date, datetime
-from typing import Literal, Self
+from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 InstrumentKind = Literal["act", "regulation", "amending_act"]
 RecordKind = Literal["provision", "tariff_item", "definition", "endnote"]
 AmendmentStatus = Literal["incorporated", "unincorporated", "not_applicable"]
+NonEmptyStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
-class ProvisionRecord(BaseModel):
+class ContractModel(BaseModel):
+    """Fail fast when normalized artifacts drift from their declared schema."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class ProvisionRecord(ContractModel):
     """One deterministic retrieval chunk from a legislative provision."""
 
-    chunk_id: str
-    title: str
-    title_id: str
-    register_id: str
+    chunk_id: NonEmptyStr
+    title: NonEmptyStr
+    title_id: NonEmptyStr
+    register_id: NonEmptyStr
     compilation_number: str | None = None
     compilation_date: date | None = None
     effective_from: date
@@ -35,14 +42,14 @@ class ProvisionRecord(BaseModel):
     subdivision: str | None = None
     schedule: str | None = None
     chapter: str | None = None
-    provision: str
+    provision: NonEmptyStr
     heading: str
     parent_provision: str | None = None
     record_kind: RecordKind = "provision"
     defined_terms: list[str] = Field(default_factory=list)
     operative: bool = True
     amendment_status: AmendmentStatus = "not_applicable"
-    text: str
+    text: NonEmptyStr
     chunk_index: int = Field(default=1, ge=1)
     chunk_count: int = Field(default=1, ge=1)
 
@@ -151,11 +158,11 @@ class ProvisionRecord(BaseModel):
         return "section"
 
 
-class PdfAlignment(BaseModel):
+class PdfAlignment(ContractModel):
     """A sidecar mapping from one provision chunk to an authorised PDF."""
 
-    chunk_id: str
-    source_pdf: str
+    chunk_id: NonEmptyStr
+    source_pdf: NonEmptyStr
     pdf_page_start: int | None = Field(default=None, ge=1)
     pdf_page_end: int | None = Field(default=None, ge=1)
     highlight_quote: str | None = None
@@ -172,22 +179,22 @@ class PdfAlignment(BaseModel):
         return self
 
 
-class SourceVersion(BaseModel):
+class SourceVersion(ContractModel):
     """Metadata for one downloaded legislative volume."""
 
-    source_id: str
-    title: str
-    title_id: str
-    register_id: str
+    source_id: NonEmptyStr
+    title: NonEmptyStr
+    title_id: NonEmptyStr
+    register_id: NonEmptyStr
     compilation_number: str | None = None
     compilation_date: date | None = None
     effective_from: date
     effective_to: date | None = None
     volume: int = Field(ge=1)
     contents: str | None = None
-    source_docx: str
-    source_pdf: str
-    source_url: str
+    source_docx: NonEmptyStr
+    source_pdf: NonEmptyStr
+    source_url: NonEmptyStr
     docx_url: str | None = None
     pdf_url: str | None = None
     instrument_kind: InstrumentKind
@@ -200,26 +207,26 @@ class SourceVersion(BaseModel):
         return self
 
 
-class SearchHit(BaseModel):
+class SearchHit(ContractModel):
     record: ProvisionRecord
     alignment: PdfAlignment | None = None
-    score: float
+    score: float = Field(ge=0, allow_inf_nan=False)
 
 
-class SearchResponse(BaseModel):
+class SearchResponse(ContractModel):
     query: str
     hits: list[SearchHit] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
 
 
-class IngestionWarning(BaseModel):
-    code: str
-    message: str
+class IngestionWarning(ContractModel):
+    code: NonEmptyStr
+    message: NonEmptyStr
     source_path: str | None = None
     element_position: int | None = Field(default=None, ge=0)
 
 
-class IngestionReport(BaseModel):
+class IngestionReport(ContractModel):
     source_count: int = Field(ge=0)
     record_count: int = Field(ge=0)
     alignment_count: int = Field(default=0, ge=0)
@@ -227,45 +234,54 @@ class IngestionReport(BaseModel):
     input_checksums: dict[str, str] = Field(default_factory=dict)
 
 
-class IndexMetadata(BaseModel):
-    collection: str
-    dense_model: str
-    sparse_model: str
-    corpus_checksum: str
+class IndexMetadata(ContractModel):
+    collection: NonEmptyStr
+    dense_model: NonEmptyStr
+    sparse_model: NonEmptyStr
+    corpus_checksum: NonEmptyStr
     record_count: int = Field(ge=0)
     built_at: datetime
 
 
-class AnswerCitation(BaseModel):
-    chunk_id: str
-    label: str
-    quote: str
+class AnswerCitation(ContractModel):
+    chunk_id: NonEmptyStr
+    label: NonEmptyStr
+    quote: NonEmptyStr
     note: str | None = None
 
 
 class EnrichedCitation(AnswerCitation):
-    title: str
-    title_id: str
-    register_id: str
+    title: NonEmptyStr
+    title_id: NonEmptyStr
+    register_id: NonEmptyStr
     compilation_number: str | None = None
     effective_from: date
     effective_to: date | None = None
-    source_id: str
-    source_pdf: str
+    source_id: NonEmptyStr
+    source_pdf: NonEmptyStr
     pdf_page_start: int | None = Field(default=None, ge=1)
     pdf_page_end: int | None = Field(default=None, ge=1)
     highlight_quote: str | None = None
 
+    @model_validator(mode="after")
+    def validate_page_range(self) -> Self:
+        if (
+            self.pdf_page_start is not None
+            and self.pdf_page_end is not None
+            and self.pdf_page_end < self.pdf_page_start
+        ):
+            raise ValueError("pdf_page_end must be on or after pdf_page_start")
+        return self
 
-class StructuredAnswer(BaseModel):
+
+class StructuredAnswer(ContractModel):
     answer_markdown: str
     citations: list[AnswerCitation] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
     cannot_answer: bool = False
 
 
-class PromptContext(BaseModel):
+class PromptContext(ContractModel):
     rendered_context: str
     allowed_chunk_ids: set[str] = Field(default_factory=set)
     warnings: list[str] = Field(default_factory=list)
-

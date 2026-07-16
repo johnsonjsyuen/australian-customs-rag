@@ -98,10 +98,10 @@ export class HttpResearchApi implements ResearchApi {
     }
   }
 
-  createTurn(conversationId: string, question: string) {
+  createTurn(conversationId: string, question: string, asOf: string) {
     return this.request<Turn>(
       `/api/conversations/${encodeURIComponent(conversationId)}/turns`,
-      { method: "POST", body: JSON.stringify({ question }) },
+      { method: "POST", body: JSON.stringify({ question, as_of: asOf }) },
     );
   }
 

@@ -63,12 +63,14 @@ const conversation: Conversation = {
   created_at: "2026-07-17T00:00:00Z",
   updated_at: "2026-07-17T00:00:00Z",
   last_turn_id: null,
+  last_as_of: "2026-06-30",
 };
 
 const secondConversation: Conversation = {
   ...conversation,
   id: "conversation-2",
   title: "Tariff classification",
+  last_as_of: "2025-12-31",
 };
 
 function message(overrides: Partial<Message>): Message {
@@ -96,10 +98,12 @@ class FakeApi implements ResearchApi {
   deleted: string[] = [];
   subscriptionCount = 0;
   subscribedTurns: string[] = [];
+  createdTurns: Array<{ conversationId: string; question: string; asOf: string }> = [];
+  turnAsOfOverride: string | null = null;
 
   async listConversations() { return this.conversations; }
   async createConversation(title: string) {
-    const created = { ...conversation, id: "conversation-2", title };
+    const created = { ...conversation, id: "conversation-2", title, last_as_of: null };
     this.conversations = [created, ...this.conversations];
     this.messages.set(created.id, []);
     return created;
@@ -117,7 +121,8 @@ class FakeApi implements ResearchApi {
   async listMessages(id: string) { return this.messages.get(id) ?? []; }
   async listSources() { return [source]; }
   async getDocumentState(): Promise<DocumentState | null> { return null; }
-  async createTurn(id: string, question: string): Promise<Turn> {
+  async createTurn(id: string, question: string, asOf: string): Promise<Turn> {
+    this.createdTurns.push({ conversationId: id, question, asOf });
     this.messages.set(id, [
       ...(this.messages.get(id) ?? []),
       message({ id: `user-${question}`, conversation_id: id, role: "user", content: question }),
@@ -128,6 +133,7 @@ class FakeApi implements ResearchApi {
       state: "running",
       child_pid: null,
       error: null,
+      as_of: this.turnAsOfOverride ?? asOf,
       created_at: "2026-07-17T00:00:01Z",
       updated_at: "2026-07-17T00:00:01Z",
     };
@@ -158,6 +164,73 @@ describe("research conversation workspace", () => {
     renderApp(new FakeApi());
     expect(await screen.findByText("An existing grounded answer.")).toBeVisible();
     expect(screen.getByRole("button", { name: /Authorities to deal/ })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("defaults a new conversation to the local calendar date without using UTC conversion", async () => {
+    const api = new FakeApi();
+    api.conversations = [{ ...conversation, last_as_of: null }];
+    const now = new Date();
+    const expected = [
+      String(now.getFullYear()).padStart(4, "0"),
+      String(now.getMonth() + 1).padStart(2, "0"),
+      String(now.getDate()).padStart(2, "0"),
+    ].join("-");
+    const toISOString = vi.spyOn(Date.prototype, "toISOString").mockImplementation(() => {
+      throw new Error("UTC conversion must not determine the research date");
+    });
+
+    try {
+      renderApp(api);
+      expect(await screen.findByLabelText("Research date")).toHaveValue(expected);
+    } finally {
+      toISOString.mockRestore();
+    }
+  });
+
+  it("sends the selected date and displays the backend-confirmed active research date", async () => {
+    const api = new FakeApi();
+    api.turnAsOfOverride = "2026-07-02";
+    const user = userEvent.setup();
+    renderApp(api);
+    await screen.findByText("An existing grounded answer.");
+
+    const researchDate = screen.getByLabelText("Research date");
+    await user.clear(researchDate);
+    await user.type(researchDate, "2026-07-01");
+    await user.type(screen.getByLabelText("Ask about customs law"), "What law applied then?");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+
+    expect(api.createdTurns).toEqual([{
+      conversationId: conversation.id,
+      question: "What law applied then?",
+      asOf: "2026-07-01",
+    }]);
+    expect(await screen.findByText("As at 2 July 2026")).toBeVisible();
+  });
+
+  it("restores each conversation's persisted research date when routes change", async () => {
+    const api = new FakeApi();
+    api.conversations = [conversation, secondConversation];
+    api.messages.set(secondConversation.id, []);
+    const user = userEvent.setup();
+    renderApp(api);
+
+    const researchDate = await screen.findByLabelText("Research date");
+    expect(researchDate).toHaveValue("2026-06-30");
+    await user.click(screen.getByRole("button", { name: /Tariff classification/ }));
+    await waitFor(() => expect(screen.getByLabelText("Research date")).toHaveValue("2025-12-31"));
+    await user.click(screen.getByRole("button", { name: /Authorities to deal/ }));
+    await waitFor(() => expect(screen.getByLabelText("Research date")).toHaveValue("2026-06-30"));
+  });
+
+  it("shows the backend-owned research date on persisted assistant answers", async () => {
+    const api = new FakeApi();
+    api.messages.set(conversation.id, [message({
+      structured_payload: { research_date: "2026-07-01" },
+    })]);
+    renderApp(api);
+
+    expect(await screen.findByText("As at 1 July 2026")).toBeVisible();
   });
 
   it("restores the saved reader view instead of reopening the latest citation", async () => {

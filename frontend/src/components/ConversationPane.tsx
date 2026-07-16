@@ -16,13 +16,14 @@ interface ConversationPaneProps {
   warnings: string[];
   status: string;
   error: string | null;
+  activeResearchDate: string | null;
   lastEventId: string | null;
   selectedCitation: EnrichedCitation | null;
   onSelectConversation(id: string): void;
   onCreate(title: string): Promise<void>;
   onRename(title: string): Promise<void>;
   onDelete(): Promise<void>;
-  onSend(question: string): Promise<void>;
+  onSend(question: string, asOf: string): Promise<void>;
   onCancel(): Promise<void>;
   onSelectCitation(citation: EnrichedCitation): void;
 }
@@ -35,10 +36,15 @@ export function ConversationPane(props: ConversationPaneProps) {
   const [renameTitle, setRenameTitle] = useState("");
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [question, setQuestion] = useState("");
+  const [researchDate, setResearchDate] = useState(localCalendarDate);
   const messageEnd = useRef<HTMLDivElement>(null);
   const selected = props.conversations.find(
     (conversation) => conversation.id === props.selectedConversationId,
   );
+
+  useEffect(() => {
+    setResearchDate(selected?.last_as_of ?? localCalendarDate());
+  }, [selected?.id, selected?.last_as_of]);
 
   useEffect(() => {
     if (props.active || props.streamedText) {
@@ -67,9 +73,9 @@ export function ConversationPane(props: ConversationPaneProps) {
   async function send(event: FormEvent) {
     event.preventDefault();
     const value = question.trim();
-    if (!value || props.active) return;
+    if (!value || !researchDate || props.active) return;
     setQuestion("");
-    await props.onSend(value);
+    await props.onSend(value, researchDate);
   }
 
   return (
@@ -204,6 +210,7 @@ export function ConversationPane(props: ConversationPaneProps) {
               <div className="message-avatar" aria-hidden="true">R</div>
               <div className="message-body">
                 <span className="message-author">Research assistant</span>
+                <ResearchDateBadge value={props.activeResearchDate} />
                 {props.streamedText ? <SafeMarkdown>{props.streamedText}</SafeMarkdown> : null}
                 <div className="research-status" data-testid="turn-stream" data-last-event-id={props.lastEventId ?? ""}>
                   <span className="status-pulse" aria-hidden="true" />
@@ -227,6 +234,18 @@ export function ConversationPane(props: ConversationPaneProps) {
         {selected ? (
           <form className="composer" onSubmit={send}>
             <label htmlFor="research-question">Ask about customs law</label>
+            <div className="composer-date">
+              <label htmlFor="research-date">Research date</label>
+              <input
+                id="research-date"
+                type="date"
+                required
+                value={researchDate}
+                disabled={props.active}
+                onChange={(event) => setResearchDate(event.target.value)}
+              />
+              <span>Apply the law in force on this date</span>
+            </div>
             <div className="composer-box">
               <textarea
                 id="research-question"
@@ -247,7 +266,7 @@ export function ConversationPane(props: ConversationPaneProps) {
                   <span aria-hidden="true" /> Stop
                 </button>
               ) : (
-                <button type="submit" className="send-button" disabled={!question.trim()}>
+                <button type="submit" className="send-button" disabled={!question.trim() || !researchDate}>
                   Send <svg viewBox="0 0 18 18" aria-hidden="true"><path d="m3 9 11-5-3.5 10-2-4.5L3 9Z" /></svg>
                 </button>
               )}
@@ -277,6 +296,9 @@ function MessageCard({
       <div className="message-avatar" aria-hidden="true">{message.role === "assistant" ? "R" : "Y"}</div>
       <div className="message-body">
         <span className="message-author">{message.role === "assistant" ? "Research assistant" : "You"}</span>
+        {message.role === "assistant" ? (
+          <ResearchDateBadge value={message.structured_payload?.research_date} />
+        ) : null}
         {message.failed && !message.content ? <p>The answer could not be completed.</p> : <SafeMarkdown>{message.content}</SafeMarkdown>}
         {message.citations.length ? (
           <footer className="message-citations" aria-label="Answer citations">
@@ -302,6 +324,41 @@ function MessageCard({
 
 function citationIdentity(citation: EnrichedCitation) {
   return `${citation.chunk_id}\u0000${citation.label}\u0000${citation.quote}`;
+}
+
+function ResearchDateBadge({ value }: { value: unknown }) {
+  const formatted = formatResearchDate(value);
+  return formatted ? <span className="research-date-badge">As at {formatted}</span> : null;
+}
+
+function formatResearchDate(value: unknown) {
+  if (typeof value !== "string") return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (
+    date.getUTCFullYear() !== year
+    || date.getUTCMonth() !== month - 1
+    || date.getUTCDate() !== day
+  ) return null;
+  return new Intl.DateTimeFormat("en-AU", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(date);
+}
+
+function localCalendarDate() {
+  const now = new Date();
+  return [
+    String(now.getFullYear()).padStart(4, "0"),
+    String(now.getMonth() + 1).padStart(2, "0"),
+    String(now.getDate()).padStart(2, "0"),
+  ].join("-");
 }
 
 function SafeMarkdown({ children }: { children: string }) {

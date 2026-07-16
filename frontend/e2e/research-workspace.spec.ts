@@ -8,6 +8,7 @@ const conversation = {
   created_at: "2026-07-17T00:00:00Z",
   updated_at: "2026-07-17T00:00:00Z",
   last_turn_id: null,
+  last_as_of: "2026-06-30",
 };
 
 const source = {
@@ -51,6 +52,7 @@ const citation = {
 
 test("asks a question, streams an answer, and highlights the cited PDF passage", async ({ page }, testInfo) => {
   let completed = false;
+  let postedTurn: Record<string, unknown> | null = null;
 
   await page.route("**/api/**", async (route) => {
     const request = route.request();
@@ -70,12 +72,14 @@ test("asks a question, streams an answer, and highlights the cited PDF passage",
       return json(route, JSON.parse(request.postData() ?? "{}"));
     }
     if (path === "/api/conversations/conversation-1/turns" && request.method() === "POST") {
+      postedTurn = JSON.parse(request.postData() ?? "{}") as Record<string, unknown>;
       return json(route, {
         id: "turn-1",
         conversation_id: conversation.id,
         state: "running",
         child_pid: null,
         error: null,
+        as_of: "2026-07-01",
         created_at: "2026-07-17T00:00:01Z",
         updated_at: "2026-07-17T00:00:01Z",
       });
@@ -87,7 +91,7 @@ test("asks a question, streams an answer, and highlights the cited PDF passage",
         contentType: "text/event-stream",
         headers: { "Cache-Control": "no-cache" },
         body: sse([
-          ["1", "retrieval", { query: "authority to deal", hits: [{ chunk_id: citation.chunk_id }] }],
+          ["1", "retrieval", { query: "authority to deal", as_of: "2026-07-01", hits: [{ chunk_id: citation.chunk_id }] }],
           ["2", "status", { event: "turn.started" }],
           ["3", "delta", { text: "The Collector may grant an **authority to deal**." }],
           ["4", "citation", citation],
@@ -110,10 +114,16 @@ test("asks a question, streams an answer, and highlights the cited PDF passage",
   await page.goto("/research/conversation-1");
   await expect(page.getByRole("heading", { name: "Authorities to deal" })).toBeVisible();
 
+  await page.getByLabel("Research date").fill("2026-07-01");
   await page.getByLabel("Ask about customs law").fill("What is an authority to deal?");
   await page.getByRole("button", { name: "Send" }).click();
+  await expect.poll(() => postedTurn).toEqual({
+    question: "What is an authority to deal?",
+    as_of: "2026-07-01",
+  });
 
   await expect(page.getByText("The Collector may grant an authority to deal.")).toBeVisible();
+  await expect(page.getByText("As at 1 July 2026")).toBeVisible();
   const citationChip = page.getByRole("button", { name: /Customs Act 1901 s 71AAAI/ });
   await expect(citationChip).toBeVisible();
   await citationChip.click();
@@ -142,7 +152,10 @@ const completedMessages = [
     turn_id: "turn-1",
     role: "assistant",
     content: "The Collector may grant an **authority to deal**.",
-    structured_payload: { answer_markdown: "The Collector may grant an **authority to deal**." },
+    structured_payload: {
+      answer_markdown: "The Collector may grant an **authority to deal**.",
+      research_date: "2026-07-01",
+    },
     failed: false,
     created_at: "2026-07-17T00:00:02Z",
     citations: [citation],

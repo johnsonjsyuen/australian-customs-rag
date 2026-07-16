@@ -10,6 +10,7 @@ export interface Conversation {
   created_at: string;
   updated_at: string;
   last_turn_id: string | null;
+  last_as_of: string | null;
 }
 
 export interface EnrichedCitation {
@@ -35,6 +36,7 @@ export interface StructuredPayload {
   warnings?: string[];
   cannot_answer?: boolean;
   error?: string;
+  research_date?: string;
   [key: string]: unknown;
 }
 
@@ -56,6 +58,7 @@ export interface Turn {
   state: TurnState;
   child_pid: number | null;
   error: string | null;
+  as_of: string;
   created_at: string;
   updated_at: string;
 }
@@ -117,7 +120,7 @@ export interface ResearchApi {
   listMessages(conversationId: string): Promise<Message[]>;
   listSources(): Promise<SourceVersion[]>;
   getDocumentState(conversationId: string): Promise<DocumentState | null>;
-  createTurn(conversationId: string, question: string): Promise<Turn>;
+  createTurn(conversationId: string, question: string, asOf: string): Promise<Turn>;
   subscribe(turnId: string, handlers: TurnHandlers): () => void;
   cancelTurn(turnId: string): Promise<void>;
   saveDocumentState(conversationId: string, state: DocumentState): Promise<void>;

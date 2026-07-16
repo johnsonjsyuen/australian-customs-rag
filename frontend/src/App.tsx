@@ -305,6 +305,9 @@ export function App({
         break;
       }
       case "complete": {
+        updateTurnView(conversationId, (current) => current.id === turnId
+          ? { ...current, streamedText: "", status: "Finalising grounded answer…" }
+          : current);
         closeSubscription(turnId);
         await refreshSelectedConversation(conversationId).catch(() => undefined);
         await refreshConversations().catch(() => undefined);

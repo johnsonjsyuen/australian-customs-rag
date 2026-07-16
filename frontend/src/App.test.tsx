@@ -234,6 +234,39 @@ describe("research conversation workspace", () => {
     expect(screen.getByText("authority to deal", { selector: "strong" })).toBeVisible();
   });
 
+  it("clears the streamed draft as soon as completion starts loading the persisted answer", async () => {
+    const api = new FakeApi();
+    const finalConversationRefresh = deferred<Conversation[]>();
+    let conversationReads = 0;
+    api.listConversations = async () => {
+      conversationReads += 1;
+      return conversationReads >= 3 ? finalConversationRefresh.promise : api.conversations;
+    };
+    const user = userEvent.setup();
+    renderApp(api);
+    await screen.findByText("An existing grounded answer.");
+    await user.type(screen.getByLabelText("Ask about customs law"), "Completion handoff");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+
+    act(() => api.emit({ id: "1", type: "delta", data: { text: "Grounded final answer." } }));
+    api.messages.set(conversation.id, [
+      message({
+        id: "persisted-final",
+        turn_id: "turn-1",
+        content: "Grounded final answer.",
+        citations: [citation],
+      }),
+    ]);
+    act(() => api.emit({ id: "2", type: "complete", data: { message_id: "persisted-final", citation_count: 1 } }));
+
+    await screen.findByRole("button", { name: /Customs Act 1901 s 71AAAI/ });
+    expect(screen.getAllByText("Grounded final answer.")).toHaveLength(1);
+
+    act(() => finalConversationRefresh.resolve(api.conversations));
+    await waitFor(() => expect(screen.getByLabelText("Ask about customs law")).toBeEnabled());
+    expect(screen.getByText("Grounded final answer.")).toBeVisible();
+  });
+
   it("renders Markdown without executing embedded HTML", async () => {
     const api = new FakeApi();
     api.messages.set(conversation.id, [message({ content: "**Safe** <script>window.pwned=true</script>" })]);

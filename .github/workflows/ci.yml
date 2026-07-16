@@ -17,6 +17,8 @@ jobs:
   python:
     name: Python
     runs-on: ubuntu-latest
+    env:
+      NO_COLOR: "1"
     steps:
       - name: Check out repository
         uses: actions/checkout@v7

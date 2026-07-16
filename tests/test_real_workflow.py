@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import sys
-from datetime import date
 from types import SimpleNamespace
 from typing import Any
 
@@ -48,7 +47,7 @@ def test_stream_sse_ignores_heartbeats_and_decodes_persisted_events() -> None:
     ]
 
 
-def test_run_workflow_posts_and_verifies_the_exact_research_date(
+def test_run_workflow_posts_only_the_question_and_records_the_server_date(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     requests: list[dict[str, Any]] = []
@@ -57,69 +56,60 @@ def test_run_workflow_posts_and_verifies_the_exact_research_date(
 
     result = run_workflow(
         "http://test",
-        "What applied in 2024?",
-        date(2026, 7, 1),
+        "What applies now?",
         5.0,
     )
 
-    assert requests == [
-        {"question": "What applied in 2024?", "as_of": "2026-07-01"}
-    ]
+    assert requests == [{"question": "What applies now?"}]
     assert result["as_of"] == "2026-07-01"
 
 
-def test_run_workflow_rejects_a_turn_that_does_not_echo_the_research_date(
+def test_run_workflow_rejects_an_answer_with_a_different_research_date(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    transport = _workflow_transport([], returned_as_of="2026-07-02")
+    transport = _workflow_transport(
+        [],
+        returned_as_of="2026-07-02",
+        stored_as_of="2026-07-01",
+    )
     _patch_live_dependencies(monkeypatch, transport)
 
-    with pytest.raises(WorkflowError, match=r"did not echo.*2026-07-01"):
+    with pytest.raises(WorkflowError, match=r"answer research date.*2026-07-02"):
         run_workflow(
             "http://test",
             "Question",
-            date(2026, 7, 1),
             5.0,
         )
 
 
-def test_cli_defaults_research_date_from_the_local_calendar(
+def test_cli_runs_the_current_law_workflow_without_a_date_argument(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    calls: list[tuple[str, str, date, float]] = []
-
-    class FixedDate(date):
-        @classmethod
-        def today(cls) -> FixedDate:
-            return cls(2026, 7, 17)
+    calls: list[tuple[str, str, float]] = []
 
     def fake_run_workflow(
         base_url: str,
         question: str,
-        as_of: date,
         timeout: float,
     ) -> dict[str, object]:
-        calls.append((base_url, question, as_of, timeout))
+        calls.append((base_url, question, timeout))
         return {"status": "ok"}
 
-    monkeypatch.setattr(real_workflow, "date", FixedDate)
     monkeypatch.setattr(real_workflow, "run_workflow", fake_run_workflow)
     monkeypatch.setattr(sys, "argv", ["real_workflow.py"])
 
     assert real_workflow.main() == 0
-    assert calls[0][2] == date(2026, 7, 17)
+    assert calls == [("http://127.0.0.1:8000", real_workflow.DEFAULT_QUESTION, 180.0)]
 
 
-@pytest.mark.parametrize("raw_date", ["not-a-date", "20260701"])
-def test_cli_rejects_invalid_research_dates_cleanly(
-    raw_date: str,
+def test_cli_rejects_the_removed_as_of_option(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     monkeypatch.setattr(
         sys,
         "argv",
-        ["real_workflow.py", "--as-of", raw_date],
+        ["real_workflow.py", "--as-of", "2026-07-01"],
     )
 
     with pytest.raises(SystemExit) as raised:
@@ -128,14 +118,17 @@ def test_cli_rejects_invalid_research_dates_cleanly(
     captured = capsys.readouterr()
     assert raised.value.code == 2
     assert captured.out == ""
-    assert "YYYY-MM-DD" in captured.err
+    assert "unrecognized arguments: --as-of 2026-07-01" in captured.err
 
 
 def _workflow_transport(
     turn_requests: list[dict[str, Any]],
     *,
     returned_as_of: str,
+    stored_as_of: str | None = None,
 ) -> httpx.MockTransport:
+    answer_as_of = stored_as_of or returned_as_of
+
     def handle(request: httpx.Request) -> httpx.Response:
         if request.method == "GET" and request.url.path == "/api/health":
             return httpx.Response(200, json={"status": "ok"})
@@ -165,6 +158,7 @@ def _workflow_transport(
                         "structured_payload": {
                             "cannot_answer": False,
                             "warnings": [],
+                            "research_date": answer_as_of,
                         },
                         "citations": [
                             {

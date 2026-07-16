@@ -269,6 +269,7 @@ def client(harness: Harness) -> Iterator[TestClient]:
         database=harness.database,
         retrieval=harness.retrieval,
         runner=harness.runner,
+        today=lambda: RESEARCH_DATE,
     )
     with TestClient(app) as test_client:
         yield test_client
@@ -281,7 +282,7 @@ def test_conversation_turn_stream_replay_and_persistence(
     question = "When may an authority be granted if the date is 2024-01-01?"
     turn_response = client.post(
         f"/api/conversations/{conversation['id']}/turns",
-        json={"question": question, "as_of": RESEARCH_DATE_TEXT},
+        json={"question": question},
     )
     assert turn_response.status_code == 202
     turn = turn_response.json()
@@ -326,16 +327,18 @@ def test_conversation_turn_stream_replay_and_persistence(
     assert harness.runner.contexts[0].research_date == RESEARCH_DATE
 
 
-def test_turn_request_requires_a_structured_research_date(client: TestClient) -> None:
-    conversation = client.post("/api/conversations", json={"title": "Date required"}).json()
+def test_turn_request_rejects_client_supplied_research_date(
+    client: TestClient,
+) -> None:
+    conversation = client.post("/api/conversations", json={"title": "Current law"}).json()
 
     response = client.post(
         f"/api/conversations/{conversation['id']}/turns",
-        json={"question": "What applies?"},
+        json={"question": "What applies?", "as_of": RESEARCH_DATE_TEXT},
     )
 
     assert response.status_code == 422
-    assert "as_of" in response.json()["detail"]
+    assert "body.as_of: Extra inputs are not permitted" in response.json()["detail"]
 
 
 def test_answer_quote_refines_a_stale_chunk_alignment_to_the_actual_pdf_page(
@@ -360,6 +363,7 @@ def test_answer_quote_refines_a_stale_chunk_alignment_to_the_actual_pdf_page(
         database=harness.database,
         retrieval=retrieval,
         runner=harness.runner,
+        today=lambda: RESEARCH_DATE,
     )
 
     with TestClient(app) as client:
@@ -368,10 +372,7 @@ def test_answer_quote_refines_a_stale_chunk_alignment_to_the_actual_pdf_page(
         ).json()
         turn = client.post(
             f"/api/conversations/{conversation['id']}/turns",
-            json={
-                "question": "When may an authority be granted?",
-                "as_of": RESEARCH_DATE_TEXT,
-            },
+            json={"question": "When may an authority be granted?"},
         ).json()
         _read_sse(client, f"/api/turns/{turn['id']}/events")
         messages = client.get(
@@ -411,6 +412,7 @@ def test_unmatched_answer_quote_falls_back_without_reusing_the_sidecar_quote(
         database=harness.database,
         retrieval=retrieval,
         runner=harness.runner,
+        today=lambda: RESEARCH_DATE,
     )
 
     with TestClient(app) as client:
@@ -419,10 +421,7 @@ def test_unmatched_answer_quote_falls_back_without_reusing_the_sidecar_quote(
         ).json()
         turn = client.post(
             f"/api/conversations/{conversation['id']}/turns",
-            json={
-                "question": "When may an authority be granted?",
-                "as_of": RESEARCH_DATE_TEXT,
-            },
+            json={"question": "When may an authority be granted?"},
         ).json()
         _read_sse(client, f"/api/turns/{turn['id']}/events")
         messages = client.get(
@@ -444,6 +443,7 @@ def test_answer_quote_absent_from_cited_chunk_fails_the_turn(
         database=harness.database,
         retrieval=harness.retrieval,
         runner=runner,
+        today=lambda: RESEARCH_DATE,
     )
 
     with TestClient(app) as client:
@@ -452,10 +452,7 @@ def test_answer_quote_absent_from_cited_chunk_fails_the_turn(
         ).json()
         turn = client.post(
             f"/api/conversations/{conversation['id']}/turns",
-            json={
-                "question": "When may an authority be granted?",
-                "as_of": RESEARCH_DATE_TEXT,
-            },
+            json={"question": "When may an authority be granted?"},
         ).json()
         events = _read_sse(client, f"/api/turns/{turn['id']}/events")
 
@@ -475,6 +472,7 @@ def test_startup_recovers_turns_only_after_index_owner_is_acquired(
         database=harness.database,
         retrieval=harness.retrieval,
         runner=harness.runner,
+        today=lambda: RESEARCH_DATE,
     )
 
     assert harness.database.get_turn(turn.id).state == "running"
@@ -496,6 +494,7 @@ def test_losing_server_owner_claim_does_not_recover_live_turns(
         database=harness.database,
         retrieval=retrieval,
         runner=harness.runner,
+        today=lambda: RESEARCH_DATE,
     )
 
     with (
@@ -630,7 +629,7 @@ def test_problem_json_is_consistent_for_validation_not_found_and_conflict(
     turn = harness.database.start_turn(conversation["id"], "First", RESEARCH_DATE)
     conflict = client.post(
         f"/api/conversations/{conversation['id']}/turns",
-        json={"question": "Second", "as_of": RESEARCH_DATE_TEXT},
+        json={"question": "Second"},
     )
     assert conflict.status_code == 409
     assert conflict.json()["status"] == 409
@@ -644,12 +643,13 @@ def test_explicit_cancellation_is_immediate_and_persisted(harness: Harness) -> N
         database=harness.database,
         retrieval=harness.retrieval,
         runner=runner,
+        today=lambda: RESEARCH_DATE,
     )
     with TestClient(app) as client:
         conversation = client.post("/api/conversations", json={"title": "Cancel"}).json()
         turn = client.post(
             f"/api/conversations/{conversation['id']}/turns",
-            json={"question": "Long question", "as_of": RESEARCH_DATE_TEXT},
+            json={"question": "Long question"},
         ).json()
         response = client.delete(f"/api/turns/{turn['id']}")
         assert response.status_code == 204
@@ -725,12 +725,13 @@ def test_runner_failure_persists_partial_text_and_terminal_error(
         database=harness.database,
         retrieval=harness.retrieval,
         runner=FailingRunner(),
+        today=lambda: RESEARCH_DATE,
     )
     with TestClient(app) as client:
         conversation = client.post("/api/conversations", json={"title": "Failure"}).json()
         turn = client.post(
             f"/api/conversations/{conversation['id']}/turns",
-            json={"question": "Question", "as_of": RESEARCH_DATE_TEXT},
+            json={"question": "Question"},
         ).json()
         events = _read_sse(client, f"/api/turns/{turn['id']}/events")
         messages = client.get(f"/api/conversations/{conversation['id']}/messages").json()
@@ -747,7 +748,7 @@ def test_sse_rejects_invalid_last_event_id_with_problem_json(
     conversation = client.post("/api/conversations", json={"title": "Replay"}).json()
     turn = client.post(
         f"/api/conversations/{conversation['id']}/turns",
-        json={"question": "Question", "as_of": RESEARCH_DATE_TEXT},
+        json={"question": "Question"},
     ).json()
 
     response = client.get(

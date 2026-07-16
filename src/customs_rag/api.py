@@ -65,7 +65,6 @@ class _ConversationBody(_RequestModel):
 
 class _TurnBody(_RequestModel):
     question: NonEmptyText
-    as_of: date
 
 
 class _DocumentStateBody(_RequestModel):
@@ -417,6 +416,7 @@ def create_app(
     database: Database | None = None,
     retrieval: RetrievalService | None = None,
     runner: CodexRunner | None = None,
+    today: Callable[[], date] = date.today,
 ) -> FastAPI:
     """Construct the complete API with injectable runtime dependencies."""
 
@@ -468,7 +468,15 @@ def create_app(
     app.state.turn_supervisor = supervisor
     app.state.sources = sources
     _register_exception_handlers(app)
-    _register_routes(app, settings, active_database, retrieval, supervisor, sources)
+    _register_routes(
+        app,
+        settings,
+        active_database,
+        retrieval,
+        supervisor,
+        sources,
+        today,
+    )
     _mount_frontend(app, settings.frontend_dist_path)
     return app
 
@@ -529,6 +537,7 @@ def _register_routes(
     retrieval: RetrievalService,
     supervisor: TurnSupervisor,
     sources: Mapping[str, SourceVersion],
+    today: Callable[[], date],
 ) -> None:
     @app.get("/api/health")
     async def health() -> JSONResponse:
@@ -606,7 +615,7 @@ def _register_routes(
 
     @app.post("/api/conversations/{conversation_id}/turns", status_code=202)
     async def create_turn(conversation_id: str, body: _TurnBody) -> dict[str, object]:
-        turn = database.start_turn(conversation_id, body.question, body.as_of)
+        turn = database.start_turn(conversation_id, body.question, today())
         supervisor.start(turn.id, body.question)
         return _turn_payload(turn)
 

@@ -6,7 +6,6 @@ import argparse
 import json
 import sys
 from collections.abc import Iterator
-from datetime import date
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -30,7 +29,6 @@ class WorkflowError(RuntimeError):
 def run_workflow(
     base_url: str,
     question: str,
-    as_of: date,
     timeout: float,
 ) -> dict[str, object]:
     settings = Settings.from_root(PROJECT_ROOT)
@@ -53,18 +51,13 @@ def run_workflow(
         turn = _json_object(
             client.post(
                 f"/api/conversations/{conversation_id}/turns",
-                json={"question": question, "as_of": as_of.isoformat()},
+                json={"question": question},
             ),
             202,
             "turn creation",
         )
         turn_id = _required_string(turn, "id")
         returned_as_of = _required_string(turn, "as_of")
-        if returned_as_of != as_of.isoformat():
-            raise WorkflowError(
-                "turn did not echo the requested research date "
-                f"{as_of.isoformat()}: {returned_as_of}"
-            )
         events = list(_stream_sse(client, f"/api/turns/{turn_id}/events"))
         if not events or events[-1]["event"] != "complete":
             terminal = events[-1]["event"] if events else "no event"
@@ -84,6 +77,12 @@ def run_workflow(
         structured = assistant.get("structured_payload")
         if not isinstance(structured, dict):
             raise WorkflowError("assistant message has no structured payload")
+        answer_as_of = _required_string(structured, "research_date")
+        if answer_as_of != returned_as_of:
+            raise WorkflowError(
+                "answer research date does not match turn date "
+                f"{returned_as_of}: {answer_as_of}"
+            )
         if structured.get("cannot_answer") is True:
             raise WorkflowError("Codex reported that the supplied sources could not answer")
         stored_warnings = structured.get("warnings")
@@ -191,34 +190,16 @@ def _require_status(response: httpx.Response, expected: int, action: str) -> Non
         )
 
 
-def _research_date(raw: str) -> date:
-    try:
-        parsed = date.fromisoformat(raw)
-    except ValueError as error:
-        raise argparse.ArgumentTypeError("research date must use YYYY-MM-DD") from error
-    if parsed.isoformat() != raw:
-        raise argparse.ArgumentTypeError("research date must use YYYY-MM-DD")
-    return parsed
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base-url", default="http://127.0.0.1:8000")
     parser.add_argument("--question", default=DEFAULT_QUESTION)
-    parser.add_argument(
-        "--as-of",
-        type=_research_date,
-        default=date.today(),
-        metavar="YYYY-MM-DD",
-        help="Inclusive local-calendar research date (default: today).",
-    )
     parser.add_argument("--timeout", type=float, default=180.0)
     arguments = parser.parse_args()
     try:
         result = run_workflow(
             arguments.base_url,
             arguments.question,
-            arguments.as_of,
             arguments.timeout,
         )
     except (WorkflowError, httpx.HTTPError, OSError) as error:

@@ -23,6 +23,8 @@
 - `frontend/src/App.test.tsx`: verify date-free submission and absence of date UI.
 - `frontend/e2e/research-workspace.spec.ts`: verify the mocked browser workflow posts only a question and shows no date UI.
 - `frontend/e2e/live-research-workflow.spec.ts`: update live acceptance expectations for current-only turns.
+- `scripts/real_workflow.py`: remove the historical date option from the web API acceptance client.
+- `tests/test_real_workflow.py`: verify the acceptance client posts only a question and checks the server-owned date.
 - `README.md`: document server-selected current-law web behavior.
 - `frontend/dist/`: regenerate the checked-in production bundle.
 
@@ -321,6 +323,8 @@ git commit -m "feat: remove research date from web UI"
 **Files:**
 - Modify: `frontend/e2e/research-workspace.spec.ts`
 - Modify: `frontend/e2e/live-research-workflow.spec.ts`
+- Modify: `scripts/real_workflow.py`
+- Modify: `tests/test_real_workflow.py`
 - Modify: `README.md`
 - Regenerate: `frontend/dist/index.html`
 - Regenerate: `frontend/dist/assets/*`

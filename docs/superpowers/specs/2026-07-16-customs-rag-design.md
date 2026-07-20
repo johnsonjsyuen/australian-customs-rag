@@ -283,9 +283,10 @@ warning states, and reduced-motion support.
 - `list_legislation_versions`
 
 Machine output goes to stdout and diagnostics to stderr. `.codex/config.toml`
-registers the project MCP server for direct Codex use. `AGENTS.md` requires
-retrieval before customs-law answers, full version citations, currency warnings,
-and a legal-information disclaimer.
+retains an opt-in project MCP registration that is disabled by default; direct
+Codex research sessions enable it explicitly. `AGENTS.md` requires retrieval
+before customs-law answers, full version citations, currency warnings, and a
+legal-information disclaimer.
 
 ## Runtime and packaging
 

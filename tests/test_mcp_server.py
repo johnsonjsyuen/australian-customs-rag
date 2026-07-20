@@ -205,7 +205,7 @@ async def test_mcp_search_rejects_invalid_arguments(
         await server.call_tool("search_customs_law", arguments)  # type: ignore[attr-defined]
 
 
-def test_project_codex_config_is_portable_and_rules_are_repository_local() -> None:
+def test_project_codex_config_keeps_customs_mcp_disabled_by_default() -> None:
     root = Path(__file__).parents[1]
     config = tomllib.loads((root / ".codex/config.toml").read_text(encoding="utf-8"))
     rules = (root / "AGENTS.md").read_text(encoding="utf-8")
@@ -214,6 +214,7 @@ def test_project_codex_config_is_portable_and_rules_are_repository_local() -> No
         "command": "uv",
         "args": ["run", "--project", ".", "customs-rag-mcp"],
         "required": True,
+        "enabled": False,
     }
     assert "/Users/" not in rules
     assert "retrieve" in rules.casefold()

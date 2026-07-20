@@ -113,11 +113,13 @@ embedded-Qdrant ownership.
 
 ## Use from Codex through MCP
 
-The repository-local `.codex/config.toml` registers the read-only
-`customs_law` MCP server. Start Codex from the repository root:
+The repository-local `.codex/config.toml` preserves the read-only
+`customs_law` MCP registration but disables it by default, so routine Codex
+development sessions do not start it. Enable it explicitly for a legislation
+research session from the repository root:
 
 ```bash
-codex
+codex -c mcp_servers.customs_law.enabled=true
 ```
 
 For example, ask:
@@ -135,8 +137,9 @@ than legal advice. The MCP server exposes only these read operations:
 - `get_chunk`
 - `list_legislation_versions`
 
-It can also be started as a stdio MCP process with
-`uv run customs-rag-mcp`; normally Codex starts it from the project configuration.
+It can also be started directly as a stdio MCP process with
+`uv run customs-rag-mcp`. Codex starts the registered server only when the
+configuration override above enables it.
 
 ## Trusted remote use
 
